@@ -105,7 +105,7 @@ npm run preview
 
 ## 署名和数据来源
 
-旅行视频编辑器由 [Runi Jiang](https://runi-jiang.com/zh) 开发。如果你喜欢这个项目，欢迎在 GitHub 上点个 Star。
+旅行视频编辑器由 [Runi Jiang](https://github.com/RuniJiang) 开发。如果你喜欢这个项目，欢迎在 GitHub 上点个 Star。
 
 项目以 [MIT](LICENSE) 发布，详见[原作者与第三方授权](THIRD_PARTY_NOTICES.md)。个人照片、音乐、行程和留言的权利归各自权利人。
 

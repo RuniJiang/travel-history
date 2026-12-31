@@ -2,19 +2,14 @@ import { ArrowUpRight, BookOpen, Star } from 'lucide-react'
 import { tr } from '../i18n'
 import { FeedbackButton } from './Feedback'
 
+const profile = 'https://github.com/RuniJiang'
 const repository = 'https://github.com/RuniJiang/travel-history'
 const external = { target: '_blank', rel: 'noopener noreferrer' }
 
 function AuthorLink() {
-  const label = tr('Runi Jiang 的个人主页', 'Runi Jiang’s portfolio')
+  const label = tr('Runi Jiang 的 GitHub 主页', 'Runi Jiang’s GitHub profile')
   return (
-    <a
-      className="creator-link"
-      href={tr('https://runi-jiang.com/zh', 'https://runi-jiang.com/')}
-      aria-label={label}
-      title={label}
-      {...external}
-    >
+    <a className="creator-link" href={profile} aria-label={label} title={label} {...external}>
       Runi Jiang
       <ArrowUpRight aria-hidden="true" />
     </a>
