@@ -1,0 +1,45 @@
+{
+  "name": "travel-history",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4175",
+    "check": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build": "npm run check && vite build",
+    "local": "node scripts/local.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4176"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.2",
+    "@fontsource/caveat": "^6.0.2",
+    "d3-geo": "^3.1.2",
+    "lucide-react": "^1.98.0",
+    "mediabunny": "^1.66.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/dom-webcodecs": "^0.1.19",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "license": "MIT",
+  "description": "Turn your trips, photos and stickers into an animated travel journal in the browser.",
+  "homepage": "https://runi-jiang.com/travel/en",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RuniJiang/travel-history.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RuniJiang/travel-history/issues"
+  }
+}

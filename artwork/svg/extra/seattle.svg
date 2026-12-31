@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1040" viewBox="-25 -25 300 260">
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#100f10" stroke-width="4.55" d="M10 174 L55 104 Q61 96 68 105 L91 142 L99 133 Q103 130 107 135 L129 176 Z" fill="#3178b4"/>
+    <path stroke="#100f10" stroke-width="4.05" d="M44 121 L55 104 Q61 96 68 105 L78 120 L72 117 L67 123 L61 116 L53 124 Z" fill="#fff8e6"/>
+    <path stroke="#100f10" stroke-width="4.9" d="M131 8 L131 42" fill="none"/>
+    <path stroke="#100f10" stroke-width="4.25" d="M116 51 L121 31 L142 31 L147 51 Z" fill="#ebe0cb"/>
+    <path stroke="#100f10" stroke-width="4.65" d="M105 82 Q128 126 97 182 L112 181 Q139 126 116 79 Z" fill="#ebe0cb"/>
+    <path stroke="#100f10" stroke-width="4.65" d="M148 78 Q123 124 151 181 L166 181 Q135 126 158 79 Z" fill="#ebe0cb"/>
+    <path stroke="#100f10" stroke-width="4.6" d="M131 82 L131 180" fill="none"/>
+    <path stroke="#100f10" stroke-width="4.75" d="M76 51 Q129 42 187 52 Q185 73 148 85 L114 85 Q83 73 76 51 Z" fill="#ebe0cb"/>
+    <path stroke="#100f10" stroke-width="4.7" d="M68 51 Q91 34 131 37 Q169 34 193 51 L193 57 Q125 62 68 56 Z" fill="#efb440"/>
+    <path stroke="#100f10" stroke-width="4.25" d="M77 57 Q125 60 184 57 L175 71 Q127 76 88 71Z" fill="#1d4368"/>
+    <path stroke="#86c9df" stroke-width="3.65" d="M95 61 L99 68 M113 61 L114 70 M131 61 L131 70 M148 61 L147 70 M166 61 L164 68" fill="none"/>
+    <path stroke="#fff8e6" stroke-width="3" d="M97 44 L111 42" fill="none"/>
+    <g transform="translate(35 181) scale(0.59)">
+      <path stroke="#100f10" stroke-width="5.5" d="M0 -19 L0 0" fill="none"/>
+      <path stroke="#100f10" stroke-width="4.7" d="M0 -77 L-15 -50 L-9 -50 L-20 -29 L-13 -29 L-23 -10 L21 -10 L12 -29 L18 -29 L8 -50 L15 -50Z" fill="#1c5e4e"/>
+    </g>
+    <g transform="translate(70 180) scale(0.58)">
+      <path stroke="#100f10" stroke-width="5.5" d="M0 -19 L0 0" fill="none"/>
+      <path stroke="#100f10" stroke-width="4.7" d="M0 -77 L-15 -50 L-9 -50 L-20 -29 L-13 -29 L-23 -10 L21 -10 L12 -29 L18 -29 L8 -50 L15 -50Z" fill="#1c5e4e"/>
+    </g>
+    <g transform="translate(184 181) scale(1.02)">
+      <path stroke="#100f10" stroke-width="5.5" d="M0 -19 L0 0" fill="none"/>
+      <path stroke="#100f10" stroke-width="4.7" d="M0 -77 L-15 -50 L-9 -50 L-20 -29 L-13 -29 L-23 -10 L21 -10 L12 -29 L18 -29 L8 -50 L15 -50Z" fill="#1c5e4e"/>
+    </g>
+    <g transform="translate(211 181) scale(0.72)">
+      <path stroke="#100f10" stroke-width="5.5" d="M0 -19 L0 0" fill="none"/>
+      <path stroke="#100f10" stroke-width="4.7" d="M0 -77 L-15 -50 L-9 -50 L-20 -29 L-13 -29 L-23 -10 L21 -10 L12 -29 L18 -29 L8 -50 L15 -50Z" fill="#1c5e4e"/>
+    </g>
+    <path stroke="#100f10" stroke-width="4.5" d="M15 181 Q123 178 229 182 M68 191 L185 192" fill="none"/>
+    <g transform="translate(36 66) scale(1.05)">
+      <path stroke="#100f10" stroke-width="4.15" d="M0 22 C-10 22 -9 8 3 10 C5 1 19 0 21 10 Q33 8 31 18 Q30 24 22 22 Q19 30 11 24 Q4 29 0 22Z" fill="#fff8e6"/>
+    </g>
+    <g transform="translate(193 74) scale(0.82)">
+      <path stroke="#100f10" stroke-width="4.15" d="M0 22 C-10 22 -9 8 3 10 C5 1 19 0 21 10 Q33 8 31 18 Q30 24 22 22 Q19 30 11 24 Q4 29 0 22Z" fill="#fff8e6"/>
+    </g>
+  </g>
+</svg>

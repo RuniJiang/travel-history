@@ -1,0 +1,74 @@
+# Travel History
+
+[Open the editor](https://runi-jiang.com/travel/en) · [中文编辑器](https://runi-jiang.com/travel) · [中文说明](README.zh-CN.md) · [Suggestions](https://github.com/RuniJiang/travel-history/issues)
+
+Make a travel video on a hand-drawn globe. Add dates and destinations, pick how you traveled, and put a photo or two at each stop. The editor runs in your browser. You can try the sample, make your own project and download a movie without a GitHub account.
+
+[![Travel History with the sample itinerary, an animated flight from San Francisco to Tokyo, and a timeline](docs/editor.png)](https://runi-jiang.com/travel/en)
+
+## Make a movie
+
+1. Select **Add a trip**. Enter the dates, choose places from the suggestions, pick a travel mode and select **Save trip**. A **Check-in** records a single stop. For hikes or bike rides, you can import a GPX track.
+2. Click a trip name to edit it. Select **Add photos**, choose up to 12 images, then **Save changes**. With **Style → Show photos on arrival** enabled, each picture adds 1.8 seconds at normal speed.
+3. Scrub the timeline to check the route. Place stickers, add captions and choose a soundtrack from your device. Distances are estimates from the route points or your GPX track. These maps are for storytelling.
+4. Choose **Export video** and download the result. The editor supports landscape, portrait, square and 4∶5 video at 720p or 1080p. MP4 is preferred when supported. Available codecs and recording speed depend on the browser.
+
+For several trips, choose **Paste trips** and try these lines. Check the matches before saving.
+
+```text
+Sep 3–7 from San Francisco to Tokyo by plane
+Sep 8 Tokyo to Kyoto by bullet train
+Sep 9 Kyoto to Nara by bike
+Sep 10 Hike from Nara to Nara Park
+```
+
+## Saving and sharing
+
+- Projects, photos, music and video encoding stay in the browser. Both language options on the hosted editor share your local projects in the same browser profile. **My projects → Back up project** saves an editable copy before you switch browsers or clear site data.
+- A project backup or an offline HTML export can contain coordinates, notes, hidden trips, images and audio. Review them before sharing. To share just the movie, send the exported video. To invite a friend to make their own video, send the [editor link](https://runi-jiang.com/travel/en).
+- Built-in places, airport codes and coordinates work offline. Choosing **Search online** sends that query to [Photon](https://github.com/komoot/photon#demo-server). For higher volumes, configure your own geocoder in `src/geo/photon.ts`.
+
+## Request a feature, report a bug or suggest a sticker
+
+Open [Feedback](https://runi-jiang.com/travel/en#feedback) or [browse the issue board](https://github.com/RuniJiang/travel-history/issues). Search for similar suggestions and add a 👍 to support an existing one. When a sticker search has no matches, **Request a sticker** starts an editable message.
+
+Public suggestions open a GitHub draft for review and require a GitHub account to post. If the site owner has enabled **Private email**, you can send the message in your email app instead. Neither option attaches a project or photos. Keep home addresses, reservation numbers and personal files out of public issues.
+
+## Run locally
+
+Use Node.js 22.12 or later and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the local editor in English](http://127.0.0.1:4175/?lang=en) or [in Chinese](http://127.0.0.1:4175/?lang=zh).
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+The build includes type checking. Open [the preview](http://127.0.0.1:4176/?lang=en) or use the self-contained `dist/index.html`. The generic build includes the sample itinerary and has an empty project slot.
+
+### Host your own version
+
+Copy `.env.example` to `.env.local` before building to customize the links. These settings are **public** in the output. Never put credentials in them.
+
+| Setting | Purpose |
+| --- | --- |
+| `VITE_EDITOR_URL` | Base URL for the hosted editor. The English link adds `/en`. |
+| `VITE_FEEDBACK_REPO` | GitHub repository in `owner/name` format. Set to an empty string to disable public issues. |
+| `VITE_FEEDBACK_EMAIL` | Optional public contact address for private messages. Empty by default. |
+
+To serve both languages at dedicated URLs, run `node scripts/site.mjs` after `npm run build`. Serve `dist/travel/index.html` at the base URL and `dist/travel/en/index.html` at its English URL. Place a 1280 × 720 `cover.jpg` alongside each file for social previews. Only deploy the generic build. Keep exported projects, media and backups outside the web root.
+
+## Credits and license
+
+Travel History adapts the globe and artwork from **[Travel Map by lan1177](https://github.com/lan1177/travel-map/tree/a3f0398365029a3c3af2d494031db9664f0ad865)**. The original 82 place stickers and the UFO illustration are included under the upstream MIT terms. This editor adds a bilingual timeline, photo and video tools, GPX playback and [46 editable drawings](artwork/svg).
+
+The editor is released under the [MIT License](LICENSE). Keep the original copyright and permission notices. Maps, fonts, libraries and other third-party material follow their own terms in [credits and licenses](THIRD_PARTY_NOTICES.md). Your own travel photos, media and comments remain yours.
+
+See [Contributing](CONTRIBUTING.md) for the code layout, illustration workflow and how to test a change.

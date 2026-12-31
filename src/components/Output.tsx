@@ -1,0 +1,511 @@
+import {
+  Check,
+  ChevronRight,
+  Download,
+  FileVideo,
+  LibraryBig,
+  LoaderCircle,
+  Plus,
+  Sticker,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { artFor, stickerName } from '../assets'
+import { displayPlace } from '../geo'
+import { getLanguage, tr } from '../i18n'
+import { deleteProject, getProject, listProjects, safeName, type ProjectInfo } from '../library'
+import { clock, dimensions, displayTitle, mileage, type Project } from '../model'
+import { soundtrack } from '../media'
+import { encodeVideo, preferredVideoFormat } from '../video/encode'
+import type { Film } from '../map/film'
+import type { MapHit } from '../map/routes'
+import { Dialog, RatioPicker } from './Common'
+
+interface ExportProps {
+  film: Film
+  p: Project
+  close: () => void
+  patch: (update: Partial<Project>) => void
+}
+type Result = { url: string; name: string; size: string }
+export function ExportDialog({ film, p, close, patch }: ExportProps) {
+  const [quality, setQuality] = useState(1080)
+  const [format, setFormat] = useState<string>()
+  const [progress, update] = useState<number>()
+  const [result, setResult] = useState<Result>()
+  const [error, setError] = useState('')
+  const signal = useRef<AbortController>(null)
+  const preview = useRef<HTMLCanvasElement>(null)
+  const [abort, setAbort] = useState(false)
+  const { width, height } = dimensions(p.ratio, quality)
+  const withAudio = !!p.audio?.volume
+  const { duration } = film.timeline
+  const busy = progress !== undefined
+  const language = getLanguage()
+  useEffect(() => {
+    let ok = true
+    setFormat(undefined)
+    setError('')
+    preferredVideoFormat(width, height, 30, withAudio)
+      .then((v) => {
+        if (ok) setFormat(v ?? '')
+      })
+      .catch(() => {
+        if (ok) setFormat('')
+      })
+    return () => {
+      ok = false
+    }
+  }, [width, height, withAudio])
+  useEffect(() => {
+    const ctx = preview.current?.getContext('2d')
+    if (ctx) film.draw(ctx, 0)
+  }, [film, result, language])
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url)
+    },
+    [result]
+  )
+  useEffect(
+    () => () => {
+      signal.current?.abort()
+    },
+    []
+  )
+  useEffect(() => {
+    if (!busy) return
+    const stop = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', stop)
+    return () => window.removeEventListener('beforeunload', stop)
+  }, [busy])
+  async function start() {
+    if (!format || busy) return
+    setError('')
+    setAbort(false)
+    update(0)
+    const controller = new AbortController()
+    signal.current = controller
+    try {
+      const audio = await soundtrack(p.audio)
+      const { blob, extension } = await encodeVideo({
+        width,
+        height,
+        duration,
+        fps: 30,
+        draw: film.draw,
+        onProgress: update,
+        signal: controller.signal,
+        audio,
+      })
+      const name = safeName(displayTitle(p.title, p.customTitle)) + '-' + width + 'x' + height + '.' + extension
+      setResult({ name, url: URL.createObjectURL(blob), size: (blob.size / 1048576).toFixed(1) + ' MB' })
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        const reason = e instanceof Error && e.message
+        setError(
+          tr('导出失败。', 'Export failed. ') +
+            (reason || tr('请重试，或换用 720p。', 'Try again or switch to 720p.'))
+        )
+      }
+    } finally {
+      update(undefined)
+      signal.current = null
+      setAbort(false)
+    }
+  }
+  const type = format?.toUpperCase()
+  const buttonLabel = type
+    ? tr(`生成 ${type} 视频`, `Generate ${type} video`)
+    : tr('生成视频', 'Generate video')
+  return (
+    <Dialog
+      title={
+        result
+          ? tr('视频已生成', 'Video ready')
+          : busy
+            ? tr('正在生成视频', 'Generating video')
+            : tr('导出视频', 'Export video')
+      }
+      close={close}
+      size="export-dialog"
+      sticky={busy}
+      footer={
+        result ? (
+          <>
+            <button className="subtle" onClick={() => setResult(undefined)}>
+              {tr('重新设置', 'Change settings')}
+            </button>
+            <a className="primary" download={result.name} href={result.url}>
+              <Download />
+              {tr('下载视频', 'Download video')}
+            </a>
+          </>
+        ) : busy ? (
+          <button
+            className="subtle"
+            disabled={abort}
+            onClick={() => {
+              signal.current?.abort()
+              setAbort(true)
+            }}
+          >
+            <X />
+            {abort ? tr('正在取消', 'Canceling…') : tr('取消生成', 'Cancel export')}
+          </button>
+        ) : (
+          <>
+            <button className="subtle" onClick={close}>
+              {tr('取消', 'Cancel')}
+            </button>
+            <button className="primary" disabled={!format} onClick={start}>
+              <FileVideo />
+              {buttonLabel}
+            </button>
+          </>
+        )
+      }
+    >
+      {result ? (
+        <div className="export-ready">
+          <video controls playsInline src={result.url} aria-label={tr('成片预览', 'Exported video preview')} />
+          <div className="result-name">
+            <Check />
+            {result.name} · {result.size}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="export-preview">
+            <canvas
+              ref={preview}
+              width={film.w}
+              height={film.h}
+              aria-label={tr('首帧预览', 'First frame preview')}
+            />
+          </div>
+          {busy ? (
+            <>
+              <div className="line progress-info">
+                <LoaderCircle className="spin" />
+                {tr('正在渲染', 'Rendering')} {type}
+                <strong>{Math.floor(progress * 100)}%</strong>
+              </div>
+              <progress value={progress} max="1" aria-label={tr('导出进度', 'Export progress')} />
+              <p className="muted">
+                {tr(
+                  '在本机完成，请保持页面打开。生成后可以预览并下载。',
+                  'Keep this tab open while your device renders the video. You can preview and download it when it’s ready.'
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>{tr('画面比例', 'Aspect ratio')}</h3>
+              <RatioPicker value={p.ratio} onChange={(ratio) => patch({ ratio })} />
+              <h3>{tr('清晰度', 'Resolution')}</h3>
+              <div className="choices">
+                {[720, 1080].map((size) => (
+                  <button onClick={() => setQuality(size)} aria-pressed={quality === size} key={size}>
+                    {size === 1080 ? tr('全高清', 'Full HD') : tr('高清', 'HD')} {size}p
+                  </button>
+                ))}
+              </div>
+              <p className="file-info">
+                {width} × {height} · 30 fps · {clock(duration)} ·{' '}
+                {withAudio ? tr('含音频', 'With audio') : tr('无声', 'Silent')} ·{' '}
+                {type || tr('检测格式', 'Checking format…')}
+              </p>
+              {format === 'webm' && (
+                <p className="muted fine">
+                  {tr(
+                    '当前浏览器将使用 WebM 格式。如需 MP4，可试用新版 Chrome 或 Safari。',
+                    'This browser exports WebM. For MP4, try the latest Chrome or Safari.'
+                  )}
+                </p>
+              )}
+              {format === '' && (
+                <p className="error">
+                  {withAudio
+                    ? tr(
+                        '此浏览器不支持当前设置，请降低清晰度、移除音频或使用新版 Chrome。',
+                        'This browser cannot export with these settings. Try a lower resolution, remove the audio, or use the latest Chrome.'
+                      )
+                    : tr(
+                        '此浏览器不支持当前设置，请降低清晰度或使用新版 Chrome。',
+                        'This browser cannot export with these settings. Try a lower resolution or use the latest Chrome.'
+                      )}
+                </p>
+              )}
+              {!!error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+export function LibraryDialog({
+  current,
+  open,
+  close,
+  demo,
+}: {
+  current: string
+  open: (p: Project) => void
+  close: () => void
+  demo: () => void
+}) {
+  const [items, setItems] = useState<ProjectInfo[]>([])
+  const [remove, setRemove] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void listProjects().then(setItems)
+  }, [])
+  async function read(id: string) {
+    if (id === current) {
+      close()
+      return
+    }
+    const item = await getProject(id).catch(() => null)
+    if (item) open(item)
+    else
+      setError(
+        tr(
+          '找不到该项目，请检查本机存储或从备份恢复。',
+          'Project not found. Check your browser storage or restore a backup.'
+        )
+      )
+  }
+  async function erase(id: string) {
+    try {
+      await deleteProject(id)
+      setItems((old) => old.filter((item) => item.id !== id))
+      setRemove('')
+    } catch {
+      setError(tr('无法删除这个项目。', 'Could not delete this project.'))
+    }
+  }
+  return (
+    <Dialog
+      title={tr('我的项目', 'My projects')}
+      close={close}
+      footer={
+        <button className="subtle" onClick={demo}>
+          <LibraryBig />
+          {tr('新建一份示例', 'New sample project')}
+        </button>
+      }
+    >
+      <p className="muted fine">
+        {tr(
+          '项目保存在当前浏览器。清理浏览数据或换设备前，请先用「备份项目」下载副本。',
+          'Projects are saved in this browser. Select “Back up project” before clearing browsing data or switching devices.'
+        )}
+      </p>
+      {items.map((item) => {
+        const title = displayTitle(item.title, item.customTitle)
+        const updated = new Date(item.updated)
+        const distance = item.km && mileage(item.km)
+        return (
+          <div className="project-row" key={item.id}>
+            <button className="project-item" onClick={() => read(item.id)}>
+              <b>
+                {title}
+                {item.id === current && <span className="sample">{tr('当前', 'Current')}</span>}
+              </b>
+              <span className="muted fine">
+                {distance ? distance + ' · ' : ''}
+                {getLanguage() === 'en'
+                  ? updated.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+                  : updated.toLocaleString('zh-CN')}
+              </span>
+            </button>
+            {item.id !== current &&
+              (remove === item.id ? (
+                <div className="confirm-delete">
+                  <button className="danger" onClick={() => erase(item.id)}>
+                    {tr('确认删除', 'Delete')}
+                  </button>
+                  <button
+                    className="icon"
+                    onClick={() => setRemove('')}
+                    aria-label={tr('取消删除', 'Cancel deletion')}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="icon"
+                  aria-label={tr('删除项目 ', 'Delete project ') + title}
+                  onClick={() => setRemove(item.id)}
+                >
+                  <Trash2 />
+                </button>
+              ))}
+          </div>
+        )
+      })}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </Dialog>
+  )
+}
+
+export function MapPopup({
+  hit,
+  add,
+  edit,
+  sticker,
+  close,
+}: {
+  hit: MapHit
+  add: () => void
+  edit?: () => void
+  sticker: (art: string) => void
+  close: () => void
+}) {
+  const place = displayPlace(hit.place)
+  const detail = place.detail === place.name ? undefined : place.detail
+  return (
+    <Dialog title={place.name} size="compact" close={close}>
+      <div className="place-detail">
+        {hit.art && <img src={artFor(hit.art)} alt={stickerName(hit.art)} />}
+        <p>{[place.country, detail].filter(Boolean).join(' · ')}</p>
+        <span className="muted">
+          {place.lat.toFixed(4)}, {place.lon.toFixed(4)}
+        </span>
+      </div>
+      <div className="place-actions">
+        {edit && (
+          <button className="primary" onClick={edit}>
+            {tr('编辑这段行程', 'Edit this trip')}
+            <ChevronRight />
+          </button>
+        )}
+        <button className="secondary" onClick={add}>
+          <Plus />
+          {tr('设为下一站', 'Set as next stop')}
+        </button>
+        {hit.art && (
+          <button className="secondary" onClick={() => sticker(hit.art!)}>
+            <Sticker />
+            {tr('贴到视频上', 'Add sticker to video')}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+export function About({ close }: { close: () => void }) {
+  return (
+    <Dialog title={tr('使用帮助与署名', 'Help and credits')} close={close} size="about">
+      <article>
+        <h3>{tr('从一段旅程开始', 'Add your first trip')}</h3>
+        <p>
+          {tr(
+            '点「添加行程」选择起止日期、地点与交通方式。输入城市、机场代码或“纬度, 经度”可以离线匹配。具体地址需要点击「联网查地址」，只有这次搜索内容会发给 ',
+            'Select “Add a trip” and enter your dates, stops, and mode of travel. Cities, airport codes, and “latitude, longitude” pairs work offline. For a street address, select “Search online”. Only that query is sent to '
+          )}
+          <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">
+            Photon
+          </a>
+          {tr('。', '.')}
+        </p>
+        <p>
+          {tr(
+            '点行程名称修改内容，点交通工具跳到对应片段。拖动行程左侧的把手可以排序。点「···」可加返程、插入、复制或删除。选「暂不入片」可以留着记录，随时再加回来。',
+            'Select a trip name to edit it. Select its transport icon to jump to the clip. Drag the handle on the left to reorder trips. Use “···” to add a return trip or to insert, duplicate, or delete a trip. “Exclude from video” keeps the trip in your list for later.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '只想标记一个地点时选「打卡」。想要飞机中途折返，选「飞机」再勾选「途中折返」，填写出发地和折返点。',
+            'Choose “Check-in” to mark a single place. For a flight that returned to its origin, choose “Flight”, select “Turn back mid-flight”, and enter the departure and turnaround points.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '批量录入时一行写一段，例如「9 月 3 日至 7 日 上海到杭州 高铁」或「9 月 8 日 西湖 打卡」。',
+            'In “Paste trips”, enter one trip per line. Try “Sep 3–7 from San Francisco to Tokyo by plane” or “Sep 10 Check-in at Nara”.'
+          )}
+        </p>
+        <h3>{tr('把旅程做成视频', 'Make a video')}</h3>
+        <p>
+          {tr(
+            '拖动地球可自由查看，播放时会回到自动镜头。拖动时间轴定位，空格播放或暂停，左右键跳转一秒。速度和画面比例也会应用到导出的视频。',
+            'Drag the globe to explore. Press Play to follow your route again. Drag the timeline to jump to a moment, press Space to play or pause, or use the left and right arrow keys to move one second at a time. The exported video keeps your speed and aspect ratio.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '地图上的背景插画仅用于装饰。默认以起终点的球面距离估算里程。示意路线按画出的路径估算，导入 GPX 后按轨迹计算。重叠日期只算一次，年份按出发日筛选。',
+            'Background illustrations are decorative. Distance estimates use the shortest path between stops on the globe. If you draw a route or import a GPX track, the estimate follows that path. Overlapping dates count once. The year filter uses departure dates.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '「贴纸」里可以上传自己的图片。点选以后拖到预览中的任意位置，按 Delete 删除。可选一段或整部视频显示，选「仅当前片段」还能调出现与消失时间。',
+            'Upload your own images in “Stickers”. Drag a sticker into position in the preview, or select it and press Delete to remove it. Choose “Entire video” or “This clip only”. For a single clip, you can set when the sticker appears and disappears.'
+          )}
+        </p>
+        <h3>{tr('本机保存与分享', 'Saving and sharing')}</h3>
+        <p>
+          {tr(
+            '点页面顶部的「English」切换语言。两个版本共用本机项目，视频里的默认标题、地名、日期和交通方式会随之切换。你写的内容保留原文。选「我的项目」里的「复制英文版链接」即可分享编辑器，不包含你的行程。',
+            'Use the language button at the top to switch between English and Chinese. Your projects stay open. Built-in titles, place names, dates and travel modes change in the video. Anything you wrote stays as you entered it. In “My projects”, choose “Copy English link” to share the editor without sharing your trips.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '行程、照片和音乐只存于此浏览器，建议定期备份。分享离线网页或备份文件会包含全部项目内容，分享视频只会显示成片中的内容。',
+            'Your trips, photos, and music are stored in this browser. Back up your projects regularly. Offline copies and backups include everything in the project. To share only the finished video, use “Export video”.'
+          )}
+        </p>
+        <h3>{tr('创作与数据来源', 'Credits and data sources')}</h3>
+        <p>
+          {tr('基于 ', 'Adapted from ')}
+          <a href="https://github.com/lan1177/travel-map" target="_blank" rel="noreferrer">
+            Travel Map by lan1177
+          </a>
+          {tr(
+            ' 改编，沿用手绘地球、地点贴纸和飞碟。',
+            ', including the hand-drawn globe, place stickers, and UFO.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '地图和地点数据来自 Natural Earth、OurAirports、美国人口普查局、',
+            'Map and location data come from Natural Earth, OurAirports, the U.S. Census Bureau, '
+          )}
+          <a href="https://www.geonames.org/1799688/" target="_blank" rel="noreferrer">
+            {tr('GeoNames（CC BY 4.0）', 'GeoNames (CC BY 4.0)')}
+          </a>
+          {tr(' 与 ', ', and ')}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap contributors
+          </a>
+          {tr('。视频编码使用 Mediabunny。', '. Mediabunny handles video encoding.')}
+        </p>
+        <details>
+          <summary>{tr('查看第三方许可', 'Third-party licenses')}</summary>
+          <pre>{JSON.parse(document.querySelector('#notices')?.textContent || '""')}</pre>
+        </details>
+      </article>
+    </Dialog>
+  )
+}
