@@ -20,7 +20,6 @@ import {
   CircleAlert,
   HardDriveDownload,
   FileUp,
-  BookOpen,
   Share2,
   X,
 } from 'lucide-react'
@@ -48,6 +47,7 @@ import type { MapHit } from './map/routes'
 import { backup, readBackup, saveProject, shareCopy } from './library'
 import { usePlayer } from './components/usePlayer'
 import { Dialog, Menu, NameDialog } from './components/Common'
+import { Credits } from './components/Credits'
 import { feedbackEnabled } from './feedback'
 import { FeedbackButton, FeedbackContext, FeedbackDialog, type FeedbackSeed } from './components/Feedback'
 import { Itinerary, type LegAction } from './components/Itinerary'
@@ -686,21 +686,7 @@ export default function App({ initial }: { initial: Project }) {
           </aside>
         </main>
 
-        <footer className="credits">
-          <span>
-            {tr('地球与插画源自', 'Globe and artwork from')}{' '}
-            <a href="https://github.com/lan1177/travel-map" target="_blank" rel="noreferrer">
-              Travel Map by lan1177
-            </a>
-          </span>
-          <div className="credit-links">
-            <FeedbackButton />
-            <button onClick={() => open({ kind: 'about' })}>
-              <BookOpen />
-              {tr('使用帮助', 'Help')}
-            </button>
-          </div>
-        </footer>
+        <Credits onHelp={() => open({ kind: 'about' })} />
         {dialog?.kind === 'leg' && (
           <LegDialog key={dialog.mode + '-' + dialog.index} {...dialog} close={close} save={saveLegs} />
         )}

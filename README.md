@@ -67,6 +67,8 @@ To serve both languages at dedicated URLs, run `node scripts/site.mjs` after `np
 
 ## Credits and license
 
+The video editor was built by [Runi Jiang](https://runi-jiang.com/). If you enjoyed making a travel video, you can give this project a star on GitHub.
+
 Travel History adapts the globe and artwork from **[Travel Map by lan1177](https://github.com/lan1177/travel-map/tree/a3f0398365029a3c3af2d494031db9664f0ad865)**. The original 82 place stickers and the UFO illustration are included under the upstream MIT terms. This editor adds a bilingual timeline, photo and video tools, GPX playback and [46 editable drawings](artwork/svg).
 
 The editor is released under the [MIT License](LICENSE). Keep the original copyright and permission notices. Maps, fonts, libraries and other third-party material follow their own terms in [credits and licenses](THIRD_PARTY_NOTICES.md). Your own travel photos, media and comments remain yours.

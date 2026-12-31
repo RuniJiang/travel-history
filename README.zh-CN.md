@@ -105,6 +105,8 @@ npm run preview
 
 ## 署名和数据来源
 
+旅行视频编辑器由 [Runi Jiang](https://runi-jiang.com/zh) 开发。如果你喜欢这个项目，欢迎在 GitHub 上点个 Star。
+
 项目以 [MIT](LICENSE) 发布，详见[原作者与第三方授权](THIRD_PARTY_NOTICES.md)。个人照片、音乐、行程和留言的权利归各自权利人。
 
 沿用 [lan1177 的 Travel Map](https://github.com/lan1177/travel-map/tree/a3f0398365029a3c3af2d494031db9664f0ad865) 的手绘地球、地点插画和飞碟，保留原始 MIT 许可与网页署名。另绘制交通、地标及自然主题贴纸。构建文件内「使用帮助与署名」可查看第三方许可。

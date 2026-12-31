@@ -21,6 +21,7 @@ import { encodeVideo, preferredVideoFormat } from '../video/encode'
 import type { Film } from '../map/film'
 import type { MapHit } from '../map/routes'
 import { Dialog, RatioPicker } from './Common'
+import { ProjectCredit, TravelMapLink } from './Credits'
 
 interface ExportProps {
   film: Film
@@ -477,11 +478,10 @@ export function About({ close }: { close: () => void }) {
           )}
         </p>
         <h3>{tr('创作与数据来源', 'Credits and data sources')}</h3>
+        <ProjectCredit />
         <p>
           {tr('基于 ', 'Adapted from ')}
-          <a href="https://github.com/lan1177/travel-map" target="_blank" rel="noreferrer">
-            Travel Map by lan1177
-          </a>
+          <TravelMapLink />
           {tr(
             ' 改编，沿用手绘地球、地点贴纸和飞碟。',
             ', including the hand-drawn globe, place stickers, and UFO.'

@@ -960,30 +960,73 @@ p {
   font-size: 13px;
 }
 .credits {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: #78817c;
+  column-gap: 16px;
   align-self: center;
+  font-size: 12px;
+  color: #596963;
 }
 .credits a {
-  font-weight: 700;
+  white-space: nowrap;
+  font-weight: 760;
   text-decoration: none;
 }
 .credits a:hover {
   text-decoration: underline;
 }
-.credits button {
-  font-size: 12px;
+.credits :is(button, .star-project) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
   gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.credits button:hover {
+  color: var(--blue);
 }
 .credits svg {
   width: 14px;
   height: 14px;
 }
-.credits button:hover {
+.creator-link {
   color: var(--blue);
+  white-space: nowrap;
+}
+.creator-link svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.original-credit {
+  border-left: 1px solid #cbcdbf;
+  padding-left: 16px;
+}
+.credits .star-project {
+  color: #594118;
+  background: #fff6d9;
+  border: 1px solid #e7ce91;
+  border-radius: 9px;
+  padding: 2px 10px;
+}
+.star-project svg {
+  color: #865807;
+  fill: #ffda68;
+}
+.credits .star-project:hover {
+  background: #ffedb5;
+  border-color: #d7ad54;
+  text-decoration: none;
+}
+.credits .feedback-trigger {
+  color: var(--blue);
+  font-weight: 750;
+}
+.project-credit {
+  margin-bottom: 5px;
 }
 /* The four tools share one page of the travel notebook. */
 .side {
@@ -2875,6 +2918,17 @@ progress::-webkit-progress-value {
     overflow: hidden;
   }
 }
+@media (min-width: 681px) and (max-width: 760px) {
+  .credits {
+    column-gap: 10px;
+  }
+  .original-credit {
+    padding-left: 10px;
+  }
+  .credits button svg {
+    display: none;
+  }
+}
 @media (max-width: 680px) {
   .app::before {
     height: 60px;
@@ -3169,10 +3223,37 @@ progress::-webkit-progress-value {
     height: 42px;
   }
   .credits {
-    font-size: 10px;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      'creator star star'
+      'original original help';
+    gap: 3px 8px;
+    font-size: 12px;
   }
-  .credits button {
-    font-size: 11px;
+  .creator-credit {
+    grid-area: creator;
+  }
+  .original-credit {
+    grid-area: original;
+    padding: 0;
+    border: 0;
+  }
+  .credits .star-project {
+    grid-area: star;
+    justify-self: end;
+    min-height: 34px;
+  }
+  .credits .feedback-trigger {
+    display: none;
+  }
+  .credits-help {
+    grid-area: help;
+  }
+  .credits :is(.creator-link, .original-credit a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    vertical-align: middle;
   }
   .popup,
   .leg-dialog,
@@ -3767,15 +3848,6 @@ html:lang(en) .draft .line span {
 .header-feedback:hover {
   background: var(--wash);
 }
-.credit-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-.credit-links .feedback-trigger {
-  color: var(--blue);
-  font-weight: 750;
-}
 .sticker-grid .no-stickers {
   grid-column: 2/-1;
   display: grid;
@@ -3977,19 +4049,6 @@ html:lang(en) .draft .line span {
   }
   .feedback-dialog .feedback-message textarea {
     font-size: 16px;
-  }
-  .credit-links {
-    gap: 13px;
-  }
-  .credits {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-  .credits > span {
-    margin-right: 6px;
-  }
-  .credits .feedback-trigger {
-    display: none;
   }
 }
 @media (max-width: 403px) {
