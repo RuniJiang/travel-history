@@ -1,6 +1,7 @@
 import { geoDistance, geoInterpolate, geoOrthographic } from 'd3-geo'
 import { clamp, coords, isStationary, visitedPlaces, type Leg, type Clip, type Timeline } from '../model'
 import { overview } from './overview'
+import type { ShotLayout } from './photoLayout'
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const ease = (v: number) => {
@@ -30,7 +31,7 @@ export function homeView(legs: Leg[]): View {
   return overview(visitedPlaces(legs).map((v) => v.place))
 }
 
-export function routeMotion(leg: Leg, w = 1280, h = 720, size = 312): Motion {
+export function routeMotion(leg: Leg, w = 1280, h = 720, size = 312, limits?: ShotLayout['limits']): Motion {
   if (isStationary(leg.mode)) {
     // A home or a check-in is a single stop, even if a former route had a track.
     const point = coords(leg.to)
@@ -86,8 +87,11 @@ export function routeMotion(leg: Leg, w = 1280, h = 720, size = 312): Motion {
   const dx = Math.max(1e-10, ...projected.map((p) => Math.abs(p[0])))
   const dy = Math.max(1e-10, ...projected.map((p) => Math.abs(p[1])))
   const wide = w / h > 1.32
-  const desired = Math.min((w * (wide ? 0.249 : 0.234)) / dx, (h * (wide ? 0.203 : 0.204)) / dy)
-  const zoom = clamp(desired / size, 0.98, 1500000)
+  const desired = Math.min(
+    (limits?.dx ?? w * (wide ? 0.249 : 0.234)) / dx,
+    (limits?.dy ?? h * (wide ? 0.203 : 0.204)) / dy
+  )
+  const zoom = clamp(desired / size, limits ? 0.3 : 0.98, 1500000)
   const samples = leg.track ? clamp(points.length * 4, 180, 1350) : 80
   return {
     view: { lon: focus[0], lat: focus[1], zoom },
@@ -118,7 +122,10 @@ export function cameraMove(from: View, to: View, t: number): View {
   const weight = clamp(travel / 1.8)
   const pan = mix(t, ease((t - 0.62 * a) / 0.38), weight)
   const point = geoInterpolate(start, end)(pan)
-  return { lon: point[0], lat: point[1], zoom: Math.max(0.93, Math.exp(logZoom)) }
+  // A route next to a photo can use a smaller globe than a full-frame map.
+  // Retain that zoom through both ends of the move without snapping to 0.93.
+  const floor = Math.min(0.93, from.zoom, to.zoom)
+  return { lon: point[0], lat: point[1], zoom: Math.max(floor, Math.exp(logZoom)) }
 }
 
 export function sceneMotion(
@@ -144,13 +151,13 @@ export function sceneMotion(
   const type = clip?.kind ?? 'intro'
   if (clip?.leg) {
     const route = routes[clip.index]
-    const factor = photos ? (clip.leg.photos.length * 1.8 + clip.leg.seconds) / clip.leg.seconds : 1
-    const move = u * factor
     const previous = routes[clip.index - 1]?.view ?? timeline.pages.at(-1)?.view ?? home
     const first = clip === timeline.clips[0]
     const change = clamp(0.86 / clip.leg.seconds, 0.135, 0.255)
-    transition = first ? 1 : ease(move / change)
-    progress = ease((move - change * 0.83) / (0.8 - change * 0.83))
+    const depart = first ? 0 : change * 0.83
+    transition = first ? 1 : ease(u / change)
+    const travel = 0.8 - depart
+    progress = ease((u - depart) / travel)
     const target = route.view
     const separation = geoDistance([previous.lon, previous.lat], [target.lon, target.lat])
     const ratio = Math.max(previous.zoom / target.zoom, target.zoom / previous.zoom)
@@ -159,10 +166,17 @@ export function sceneMotion(
       view = target
       if (transition < 1) dissolve = previous
     } else view = cameraMove(previous, target, transition)
-    photo = factor > 1 && move > 0.9 ? ((move - 0.9) * clip.leg.seconds) / 1.8 : -1
-    if (factor > 1 && isStationary(clip.leg.mode)) album = ease(((move - 0.9) * clip.leg.seconds + 0.25) / 0.42)
-    leave = clip === timeline.clips.at(-1) ? 1 : ease(((1 - u) * factor) / 0.088)
-    fade = (first ? 1 : ease(move / (change * 0.87))) * leave
+    // Route and album start on the same frame. Both use clip time so a
+    // direct seek, a first-frame preview and an encoded movie stay in sync.
+    if (photos && clip.leg.photos.length) {
+      // Even a long reel starts its last picture before arrival. Give the
+      // final photo the balance of the clip to hold while the map settles.
+      const albumEnd = Math.min(0.96, 0.8 + travel / (2 * clip.leg.photos.length))
+      if (u >= depart) photo = clamp((u - depart) / (albumEnd - depart))
+      if (isStationary(clip.leg.mode)) album = transition
+    }
+    leave = clip === timeline.clips.at(-1) ? 1 : ease((1 - u) / 0.088)
+    fade = (first ? 1 : ease(u / (change * 0.87))) * leave
     enter = first ? 1 : ease((transition - 0.74) / 0.26)
   } else if (type === 'intro' && timeline.pages.length) {
     const position = u * timeline.pages.length

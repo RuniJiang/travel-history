@@ -40,6 +40,7 @@ import {
   removeLeg,
   timeline,
   uid,
+  type Clip,
   type Leg,
   type Place,
   type Project,
@@ -53,6 +54,7 @@ import { Credits } from './components/Credits'
 import { feedbackEnabled } from './feedback'
 import { FeedbackButton, FeedbackContext, FeedbackDialog, type FeedbackSeed } from './components/Feedback'
 import { Itinerary, type LegAction } from './components/Itinerary'
+import { TimingDialog } from './components/Timing'
 import { AudioPanel, StickerPanel, StylePanel } from './components/Design'
 import { Preview } from './components/Preview'
 import { ImageDialog } from './components/ImageExport'
@@ -79,6 +81,7 @@ type Modal =
         | 'new'
         | 'rename'
         | 'bulk'
+        | 'timing'
         | 'clear'
         | 'portable'
         | 'share'
@@ -264,7 +267,10 @@ export default function App({ initial }: { initial: Project }) {
     else if (key === 'repeatStyle' && film.repeatPreview !== undefined) {
       const repeat = updated.clips.find((c) => c.leg && c.index === film.repeatPreview)
       if (repeat?.leg) player.seek(repeat.start + (0.85 * repeat.leg.seconds) / p.speed, updated.duration)
-    } else if (['intro', 'introStickers', 'outro', 'showPhotos', 'speed'].includes(key))
+    } else if (
+      'defaultSeconds' in update ||
+      ['intro', 'introStickers', 'outro', 'showPhotos', 'speed'].includes(key)
+    )
       player.seek(scene ? scene.start + rel * scene.length : 0, updated.duration)
   }
   function travel(backward: boolean) {
@@ -377,6 +383,16 @@ export default function App({ initial }: { initial: Project }) {
       initial: { from: last?.to, to: place, start: date, end: date },
     })
   }
+  function focusTrip(clip: Clip, duration: number, fromBeginning = false) {
+    const photos = p.showPhotos ? (clip.leg?.photos.length ?? 0) : 0
+    if (photos)
+      player.seek(
+        clip.start + clip.length * (photos > 1 ? 0.82 : 0.55),
+        duration,
+        fromBeginning ? 0 : clip.start
+      )
+    else player.seek(fromBeginning ? 0 : clip.start + clip.length * 0.44, duration)
+  }
   function act(type: LegAction, leg: Leg, target?: Leg) {
     player.pause()
     const i = p.legs.indexOf(leg)
@@ -389,7 +405,8 @@ export default function App({ initial }: { initial: Project }) {
       const updated = timeline(next)
       const focus = updated.clips.find((c) => c.id === (leg.hidden ? leg.id : active?.id))
       commit(next)
-      player.seek(focus ? focus.start + focus.length * 0.44 : player.time, updated.duration)
+      if (focus) focusTrip(focus, updated.duration)
+      else player.seek(player.time, updated.duration)
       notify(
         leg.hidden
           ? tr('这段已加入视频。', 'Trip added to the video.')
@@ -397,7 +414,7 @@ export default function App({ initial }: { initial: Project }) {
       )
     } else if (type === 'focus') {
       const dest = t.clips.find((c) => c.id === leg.id)
-      if (dest) player.seek(dest.start + dest.length * 0.44)
+      if (dest) focusTrip(dest, t.duration)
       else
         notify(
           tr(
@@ -461,10 +478,8 @@ export default function App({ initial }: { initial: Project }) {
     }
     const result = timeline(next)
     const dest = result.clips.find((c) => c.id === last.id)
-    player.seek(
-      replaceSample || !p.legs.length ? 0 : dest ? dest.start + dest.length * 0.44 : player.time,
-      result.duration
-    )
+    if (dest) focusTrip(dest, result.duration, replaceSample || !p.legs.length)
+    else player.seek(player.time, result.duration)
     if (again) {
       const index = next.legs.indexOf(last) + 1
       show({
@@ -709,6 +724,7 @@ export default function App({ initial }: { initial: Project }) {
                 {...{ p, t, action: act, clip: active, playing: player.playing, pause: player.pause }}
                 add={() => add()}
                 bulk={() => open({ kind: 'bulk' })}
+                timing={() => open({ kind: 'timing' })}
                 clear={() => open({ kind: 'clear' })}
                 byYear={(year) => {
                   patch({ year })
@@ -722,7 +738,11 @@ export default function App({ initial }: { initial: Project }) {
             ) : tab === 1 ? (
               <StickerPanel {...props} selected={selected} select={select} add={addArt} clip={active} />
             ) : tab === 2 ? (
-              <StylePanel {...props} replay={t.duration && ready ? () => void player.play(0) : undefined} />
+              <StylePanel
+                {...props}
+                timing={() => open({ kind: 'timing' })}
+                replay={t.duration && ready ? () => void player.play(0) : undefined}
+              />
             ) : (
               <AudioPanel {...props} />
             )}
@@ -731,16 +751,25 @@ export default function App({ initial }: { initial: Project }) {
 
         <Credits onHelp={() => open({ kind: 'about' })} />
         {dialog?.kind === 'leg' && (
-          <LegDialog key={dialog.mode + '-' + dialog.index} {...dialog} close={close} save={saveLegs} />
+          <LegDialog
+            key={dialog.mode + '-' + dialog.index}
+            {...dialog}
+            defaultSeconds={p.defaultSeconds}
+            showPhotos={p.showPhotos}
+            close={close}
+            save={saveLegs}
+          />
         )}
         {dialog?.kind === 'bulk' && (
           <BulkDialog
+            defaultSeconds={p.defaultSeconds}
             year={Number(p.year || t.legs.at(-1)?.start.slice(0, 4)) || new Date().getFullYear()}
             sample={p.sample}
             close={close}
             save={saveLegs}
           />
         )}
+        {dialog?.kind === 'timing' && <TimingDialog {...{ p, t, patch, close, notify }} />}
         {dialog?.kind === 'export' && <ExportDialog {...{ film, p, close, patch }} />}
         {dialog?.kind === 'image' && <ImageDialog {...{ film, p, close }} />}
         {dialog?.kind === 'library' && (

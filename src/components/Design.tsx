@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronLeft, ImagePlus, Music2, Play, Search, Trash2, Upload, Volume2, X } from 'lucide-react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ImagePlus,
+  Music2,
+  Play,
+  Search,
+  Timer,
+  Trash2,
+  Upload,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { artFor, stickerChoices, stickerName, vehicle } from '../assets'
 import { getLanguage, tr } from '../i18n'
 import { palettes, type Clip, type Decorations, type Project, type Theme } from '../model'
@@ -296,7 +309,12 @@ function Slider({
   )
 }
 
-export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => void }) {
+export function StylePanel({
+  p,
+  patch,
+  replay,
+  timing,
+}: PanelProps & { replay?: () => void; timing: () => void }) {
   const paletteNames: Record<Theme, string> = {
     lagoon: 'Sea Salt',
     original: 'Original',
@@ -309,12 +327,18 @@ export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => v
     ['showLabels', tr('地点名称', 'Place names')],
     ['showDates', tr('日期', 'Dates')],
     ['showDistance', tr('里程', 'Distance')],
-    ['showPhotos', tr('抵达时展示照片', 'Show photos on arrival')],
+    ['showPhotos', tr('随行程播放照片', 'Play photos during trips')],
   ] as const
   return (
     <div className="side-scroll">
       <h2>{tr('画面比例', 'Aspect ratio')}</h2>
       <RatioPicker value={p.ratio} onChange={(ratio) => patch({ ratio })} />
+      <button className="advanced-timing" aria-haspopup="dialog" onClick={timing}>
+        <Timer />
+        {tr('高级设置', 'Advanced settings')}
+        <small>{tr('默认 ' + p.defaultSeconds + ' 秒', 'Default ' + p.defaultSeconds + 's')}</small>
+        <ChevronRight />
+      </button>
       <h2>{tr('全景地图', 'Overview map')}</h2>
       <ProjectionPicker value={p.flatMap} onChange={(flatMap) => patch({ flatMap })} />
       <p className="map-tip">

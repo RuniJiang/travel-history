@@ -1,0 +1,153 @@
+.advanced-timing {
+  width: 100%;
+  padding: 12px;
+  gap: 8px;
+  color: var(--blue);
+  background: var(--wash);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.advanced-timing:hover {
+  background: #ddefe8;
+}
+.advanced-timing small,
+.timing-heading span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+.advanced-timing svg,
+.timing-heading svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.timing-heading,
+.timing-custom {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.timing-heading svg {
+  color: var(--blue);
+}
+.timing-heading strong {
+  font-size: 16px;
+}
+.timing-heading span {
+  color: var(--blue);
+}
+.timing-dialog p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #53686a;
+}
+.timing-help {
+  margin: 7px 0 0;
+}
+.timing-keep {
+  border-block: 1px dashed var(--line);
+  padding: 7px 0 11px;
+  margin-top: 15px;
+}
+.timing-keep .toggle {
+  width: 100%;
+  min-height: 34px;
+  gap: 8px;
+  text-align: left;
+  font-weight: 750;
+}
+.timing-keep .knob {
+  flex-shrink: 0;
+}
+.timing-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+  margin: 18px 0 15px;
+}
+.timing-presets button {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--blue);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 13px 2px;
+  flex-direction: column;
+  gap: 4px;
+}
+.timing-presets b {
+  font:
+    850 25px/1.15 Nunito,
+    sans-serif;
+}
+.timing-presets small {
+  font-size: 12px;
+  color: #5c7070;
+  font-variant-numeric: tabular-nums;
+}
+.timing-presets button:hover:not(:disabled),
+.timing-presets button:focus-visible {
+  border-color: #51998e;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 0.5px #51998e;
+}
+.timing-presets button:disabled {
+  background: var(--sub);
+  color: var(--muted);
+  opacity: 0.8;
+}
+.timing-custom {
+  font-size: 14px;
+  font-weight: 700;
+}
+.timing-custom select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.timing-custom .primary {
+  min-height: 40px;
+}
+.timing-note {
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+@media (max-width: 430px) {
+  .timing-presets {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    margin: 13px 0;
+  }
+  .timing-presets button {
+    padding: 9px 0;
+    gap: 2px;
+  }
+  .timing-presets b {
+    font-size: 22px;
+  }
+  .timing-heading {
+    flex-wrap: wrap;
+    column-gap: 5px;
+  }
+  .timing-custom .primary {
+    padding: 0 14px;
+  }
+  .advanced-timing {
+    font-size: 13px;
+    gap: 5px;
+    padding: 10px 8px;
+  }
+  .advanced-timing small {
+    font-size: 12px;
+  }
+}

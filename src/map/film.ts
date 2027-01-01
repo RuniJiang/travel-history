@@ -1,5 +1,5 @@
-import { displayPlace } from '../geo'
-import { loaded } from '../assets'
+import { photoAlbum } from './album'
+import { shotLayout } from './photoLayout'
 import {
   clamp,
   clipAt,
@@ -32,7 +32,6 @@ import {
   lettering,
   mix,
   paper,
-  pop,
   sky,
   texture,
   title,
@@ -115,44 +114,6 @@ function noteCard(ctx: Ctx, text: string, w: number, h: number, alpha: number, c
   ctx.restore()
 }
 
-function polaroid(ctx: Ctx, leg: Leg, w: number, h: number, progress: number, fade: number, anchor?: number) {
-  const wide = w > h
-  const beside = isStationary(leg.mode) && !wide && h < 1000
-  const tooLate = Math.floor(progress) >= leg.photos.length
-  const i = Math.min(leg.photos.length - 1, Math.floor(progress))
-  const file = loaded.get(leg.photos[i])
-  if (!file) return
-  const t = tooLate ? 1 : progress - i,
-    scale = pop(t / 0.22)
-  const opacity = ease(t / 0.16) * (i < leg.photos.length - 1 ? ease((1 - t) / 0.14) : 1)
-  const base = beside ? 326 : wide ? 375 : h < 1000 ? 349 : 438
-  const aspect = file.naturalWidth / file.naturalHeight
-  const maxHeight = beside ? Math.min(base * 1.23, h - 348) : base * 1.23
-  const width = Math.min(base, maxHeight * aspect),
-    height = width / aspect
-  ctx.save()
-  ctx.globalAlpha *= fade * opacity
-  const left = wide && anchor !== undefined && anchor > w * 0.58
-  ctx.translate(
-    beside ? w * 0.699 : wide ? w * (left ? 0.234 : 0.765) : w / 2,
-    beside ? h * 0.55 + 26 : wide ? h * 0.56 : Math.min(h * 0.678, h - height / 2 - 108)
-  )
-  ctx.scale(scale, scale)
-  ctx.rotate((i % 2 === 0 ? 1 : -1) * 0.061)
-  ctx.shadowColor = '#12201e44'
-  ctx.shadowOffsetY = 9
-  ctx.shadowBlur = 26
-  const frame = Math.max(275, width + 34)
-  card(ctx, -frame / 2, -height / 2 - 20, frame, height + 102, 7, '#fffef9')
-  ctx.shadowColor = 'transparent'
-  ctx.drawImage(file, -width / 2, -height / 2, width, height)
-  lettering(ctx, leg.note || displayPlace(leg.to).name, 0, height / 2 + 42, 33, frame - 25)
-  ctx.rotate(-0.13)
-  ctx.fillStyle = 'rgba(250,210,124,.78)'
-  ctx.fillRect(-42, -height / 2 - 39, 120, 34)
-  ctx.restore()
-}
-
 function summary(ctx: Ctx, p: Project, t: Timeline, w: number, h: number, alpha: number) {
   const wide = w / h > 1.32
   const x = wide ? w * 0.735 : w / 2
@@ -204,10 +165,11 @@ export function createFilm(p: Project) {
   const wide = w / h > 1.32,
     tall = h > w
   const size = wide ? 312 : tall ? 318 : 258
-  const routes = t.legs.map((leg) => routeMotion(leg, w, h, size))
+  const full = shotLayout(w, h, false)
+  const shots = t.legs.map((leg) => (p.showPhotos && leg.photos.length ? shotLayout(w, h, true) : full))
+  const routes = t.legs.map((leg, i) => routeMotion(leg, w, h, size, shots[i].limits))
   const pastRoutes = routeHistory(t.legs, routes, p.repeatStyle)
-  const coverY = wide ? 0.51 : tall ? 0.521 : 0.567
-  const pins = pinLayer(p, t.legs, routes, w, h, size, h * coverY)
+  const pins = pinLayer(p, t.legs, routes, w, h, size, shots)
   type Backdrop = { key: string; canvas: HTMLCanvasElement; project: ReturnType<typeof paperGlobe> }
   const backdrops: Backdrop[] = []
   const layouts = new Map<string, ReturnType<typeof introLayout>>()
@@ -223,7 +185,8 @@ export function createFilm(p: Project) {
     r: number,
     cache: boolean,
     seconds: number,
-    completed: number
+    completed: number,
+    insetX = full.insetX
   ) {
     const paint = (c: Ctx) => {
       c.fillStyle = palette.paper
@@ -233,7 +196,7 @@ export function createFilm(p: Project) {
       const project = paperGlobe(c, view, cx, cy, r, palette)
       pastRoutes(c, project, completed, palette.route)
       if (wide && view.zoom > 4.5) {
-        const x = w - 116,
+        const x = insetX,
           y = 111
         c.save()
         c.shadowColor = '#293d4538'
@@ -258,7 +221,7 @@ export function createFilm(p: Project) {
       return project
     }
     if (!cache) return paint(ctx)
-    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width, completed].join('/')
+    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width, completed, insetX].join('/')
     const found = backdrops.find((b) => b.key === key)
     if (found) {
       ctx.drawImage(found.canvas, 0, 0, w, h)
@@ -282,8 +245,12 @@ export function createFilm(p: Project) {
     const view = manual ?? (afterFlat ? routes[0].view : state.view)
     const cover = type === 'intro'
     const end = type === 'outro' ? transition : 0
-    const cx = mix(w * 0.5, wide ? w * 0.299 : w * 0.5, end)
-    const cy = mix(h * coverY, wide ? h * 0.512 : h * (h < 950 ? 0.287 : 0.322), end)
+    const shot = clip?.leg ? shots[clip.index] : full
+    const last = clip && clip.index > 0 ? shots[clip.index - 1] : full
+    const pan = manual || state.dissolve || afterFlat ? 1 : transition
+    const cx = mix(mix(last.x, shot.x, pan), wide ? w * 0.299 : w * 0.5, end)
+    const cy = mix(mix(last.y, shot.y, pan), wide ? h * 0.512 : h * (h < 950 ? 0.287 : 0.322), end)
+    const insetX = mix(last.insetX, shot.insetX, pan)
     const radius = size * view.zoom * (1 - end * (wide ? 0.091 : h < 950 ? 0.33 : 0.204))
     ctx.save()
     ctx.setTransform(ctx.canvas.width / w, 0, 0, ctx.canvas.height / h, 0, 0)
@@ -325,7 +292,17 @@ export function createFilm(p: Project) {
       const opacity = ease(state.u / 0.19)
       if (opacity < 1) {
         const prev = routes.at(-1)!.view
-        drawMap(ctx, prev, w / 2, h * coverY, size * prev.zoom, true, seconds, p.keepRoutes ? t.legs.length : 0)
+        drawMap(
+          ctx,
+          prev,
+          last.x,
+          last.y,
+          size * prev.zoom,
+          true,
+          seconds,
+          p.keepRoutes ? t.legs.length : 0,
+          last.insetX
+        )
       }
       ctx.globalAlpha = opacity
       ctx.drawImage(still, 0, 0, w, h)
@@ -339,7 +316,7 @@ export function createFilm(p: Project) {
     const behind = !afterFlat && !manual && state.dissolve
     const completed = p.keepRoutes && clip && !cover ? clip.index : 0
     const behindProject = behind
-      ? drawMap(ctx, behind, w * 0.5, h * coverY, size * behind.zoom, true, seconds, completed)
+      ? drawMap(ctx, behind, last.x, last.y, size * behind.zoom, true, seconds, completed, last.insetX)
       : undefined
     if (afterFlat && transition < 1) {
       flatIntro ??= mapPoster(p, 'intro')
@@ -354,7 +331,8 @@ export function createFilm(p: Project) {
       radius,
       !manual && !cover && (transition === 1 || afterFlat || (!!behind && !end)),
       seconds,
-      completed
+      completed,
+      insetX
     )
     ctx.globalAlpha = 1
     if (clip?.leg?.effect === 'night') nightTrain(ctx, w, h, state.u, seconds, fade)
@@ -366,8 +344,9 @@ export function createFilm(p: Project) {
           ? { x: w * 0.735, y: h * 0.51, w: 565, h: 383 }
           : { x: w * 0.5, y: h * (h < 950 ? 0.745 : 0.705), w: h < 950 ? 464 : 560, h: h < 950 ? 313 : 385 }
       )
-    if (wide && view.zoom > 4.5) boxes.push({ x: w - 116, y: 111, w: 170, h: 170 })
-    if (clip?.leg?.note)
+    if (wide && view.zoom > 4.5) boxes.push({ x: insetX, y: 111, w: 170, h: 170 })
+    if (shot.album) boxes.push(shot.album)
+    else if (clip?.leg?.note)
       boxes.push({
         x: w / 2,
         y: h - (tall ? 105 : 59),
@@ -384,7 +363,7 @@ export function createFilm(p: Project) {
         w: wide ? 342 : 550,
         h: 90 + (total ? belowTitle : 0),
       })
-    const top = tall ? 123 : 95
+    const top = shot.headingY
     if (clip?.leg) {
       const length = headingWidth(clip.leg, p, wide)
       boxes.push({ x: wide ? length / 2 + 31 : w / 2, y: top, w: length, h: 123 })
@@ -440,8 +419,7 @@ export function createFilm(p: Project) {
       ctx.restore()
     } else if (clip?.leg) {
       travelHeading(ctx, clip.leg, p, w, h, top, fade)
-      if (p.showPhotos && photo >= 0)
-        polaroid(ctx, clip.leg, w, h, photo, fade, project(routes[clip.index].path(1))?.[0])
+      if (shot.album) photoAlbum(ctx, clip.leg, shot.album, clip.length, photo, fade)
       else if (clip.leg.note) noteCard(ctx, clip.leg.note, w, h, ease((progress - 0.19) / 0.26) * fade)
     } else if (type === 'outro') summary(ctx, p, t, w, h, fade)
     texture(ctx, w, h)

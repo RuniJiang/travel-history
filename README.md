@@ -16,9 +16,13 @@ Make a travel video on a hand-drawn globe. Add dates and destinations, pick how 
 ## Make a movie
 
 1. Select **Add a trip**. Choose **Route** for a journey, **Check-in** for a visit or **Home** for where you live. Enter dates and select places from the suggestions. For routes, pick a travel mode. Hikes and bike rides can include a GPX track. Choose **Save trip**.
-2. Click a trip name to edit it. Select **Add photos**, choose up to 12 images, then **Save changes**. With **Style → Show photos on arrival** enabled, each picture adds 1.8 seconds at normal speed.
+2. Click a trip name to edit it. Select **Add photos** and choose up to three images. Use the arrows between thumbnails to reorder them, then **Save changes**. As the route begins, photos appear one by one like prints in a scrapbook. The last one sits on top. They fit within the clip. Previous projects keep all their photos in stacks of up to three. Use **Style → Play photos during trips** to show or hide them.
 3. Scrub the timeline to check the route. Place stickers, add captions and choose a soundtrack from your device. Distances are estimates from the route points or your GPX track. These maps are for storytelling.
 4. Choose **Export video** and download the result. The editor supports landscape, portrait, square and 4∶5 video at 720p or 1080p. MP4 is preferred when supported. Available codecs and recording speed depend on the browser.
+
+### Set the pace
+
+New trips default to **2 seconds** at normal speed. In **Trips → Timing** or **Style → Advanced settings**, pick a preset or choose 1–30 seconds. This sets the duration for every trip, including other years, excluded trips and future additions. The intro, outro and playback speed stay as they are. To make one trip longer or shorter, edit its **Duration**. Select **Keep custom durations** to preserve clips that differ from the current default when applying a new preset. Undo restores the previous durations in one step. Existing projects keep their saved clip lengths.
 
 ### Start at home
 

@@ -69,17 +69,17 @@ test('Stable date insertion, filtering and deletion retain unrelated sticker lay
 test('An excluded stop remains editable but contributes no video, map or stats', () => {
   const p = demo()
   const original = timeline(p)
-  assert.equal(original.duration, 26)
+  assert.equal(original.duration, 16)
   p.legs[1].hidden = true
   assert.equal(yearLegs(p).length, 5)
   const t = timeline(p)
   assert.equal(t.legs.length, 4)
-  assert.equal(t.duration, 22)
+  assert.equal(t.duration, 14)
   assert.equal(
     t.clips.some((c) => c.id === p.legs[1].id),
     false
   )
-  assert.equal(clipAt(t, 6.5)?.id, p.legs[2].id)
+  assert.equal(clipAt(t, 4.5)?.id, p.legs[2].id)
   assert.equal(clipAt(t, t.duration)?.kind, 'outro')
   for (const leg of p.legs) leg.hidden = true
   assert.deepEqual(timeline(p).clips, [])
@@ -92,13 +92,14 @@ test('Image timing and speed stay aligned to thirty frames per second', () => {
   p.intro = p.outro = false
   p.speed = 1.5
   const t = timeline(p)
-  assert.equal(t.clips[0].length, Math.round((7.6 * 30) / 1.5) / 30)
+  assert.equal(t.clips[0].length, 40 / 30)
+  assert.equal(t.duration, 200 / 30)
   for (const c of t.clips) {
     assert.ok(Math.abs(c.start * 30 - Math.round(c.start * 30)) < 1e-8)
     assert.equal(clipAt(t, c.start), c)
   }
   p.showPhotos = false
-  assert.equal(timeline(p).duration, 400 / 30)
+  assert.equal(timeline(p).duration, t.duration)
   assert.deepEqual(dimensions('9:16'), { width: 1080, height: 1920 })
   assert.deepEqual(dimensions('4:5', 720), { width: 720, height: 900 })
   assert.deepEqual(dimensions('16:9'), { width: 1920, height: 1080 })

@@ -168,6 +168,7 @@ export interface Project {
   ratio: Ratio
   theme: Theme
   speed: number
+  defaultSeconds: number
   intro: boolean
   introStickers: boolean
   keepRoutes: boolean
@@ -186,6 +187,28 @@ export interface Project {
 }
 
 export const uid = () => crypto.randomUUID()
+export const defaultClipSeconds = 2
+export const maxTripPhotos = 3
+export const clipLengths = Array.from({ length: 30 }, (_, i) => i + 1)
+
+export function projectSeconds(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 30
+    ? value
+    : defaultClipSeconds
+}
+
+// Keep each duration in the leg so a backup also works in older editors.
+// The action runs on the whole project, even with a year filter applied.
+export function setClipLengths(p: Project, seconds: number, keepCustom = false) {
+  const target = projectSeconds(seconds)
+  const current = projectSeconds(p.defaultSeconds)
+  return {
+    defaultSeconds: target,
+    legs: p.legs.map((leg) =>
+      leg.seconds === target || (keepCustom && leg.seconds !== current) ? leg : { ...leg, seconds: target }
+    ),
+  }
+}
 export const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 export const coords = (p: Place): [number, number] => [p.lon, p.lat]
 export const distance = (leg: Pick<Leg, 'from' | 'to' | 'track'> & { mode?: Mode }) =>
@@ -234,6 +257,7 @@ export function blank(title = new Date().getFullYear() + ' 旅行手账'): Proje
     ratio: '16:9',
     theme: 'lagoon',
     speed: 1,
+    defaultSeconds: defaultClipSeconds,
     intro: true,
     introStickers: true,
     keepRoutes: true,
@@ -276,7 +300,7 @@ export function demo(): Project {
     start: '2026-' + dates[i][0],
     end: '2026-' + dates[i][1],
     mode,
-    seconds: 4,
+    seconds: defaultClipSeconds,
     photos: [],
     note: '',
   }))
@@ -340,6 +364,10 @@ export interface Clip {
   length: number
 }
 
+export function clipFrames(seconds: number, speed: number) {
+  return Math.round((seconds / speed) * 30)
+}
+
 export function timeline(p: Project) {
   const legs = visibleLegs(p)
   const visits = visitedPlaces(legs)
@@ -347,7 +375,7 @@ export function timeline(p: Project) {
   let duration = 0
   const clips: Clip[] = []
   function add(kind: Clip['kind'], seconds: number, index: number, leg?: Leg) {
-    const length = Math.round((seconds / p.speed) * 30) / 30
+    const length = clipFrames(seconds, p.speed) / 30
     clips.push({ kind, leg, index, id: leg?.id ?? kind, start: duration, length })
     duration = Math.round((duration + length) * 30) / 30
   }
@@ -356,7 +384,7 @@ export function timeline(p: Project) {
       ? 2.5 + clamp((visits.length - 8) * 0.12, 0, 2.5)
       : 2.5 + Math.max(0, pages.length - 1) * 1.9
   if (legs.length && p.intro) add('intro', introLength, -1)
-  legs.forEach((leg, i) => add('route', leg.seconds + (p.showPhotos ? leg.photos.length * 1.8 : 0), i, leg))
+  legs.forEach((leg, i) => add('route', leg.seconds, i, leg))
   // Leave enough still time to scan even when the rest of the film is sped up.
   if (legs.length && p.outro) add('outro', p.showQR ? Math.max(4.5, 4 * p.speed) : 3.5, legs.length)
   return { clips, legs, visits, pages, duration, stats: stats(legs, visits) }

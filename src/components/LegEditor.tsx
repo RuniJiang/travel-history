@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
   ArrowLeftRight,
   Camera,
@@ -22,10 +22,12 @@ import { parseItinerary } from '../geo/itinerary'
 import { tr } from '../i18n'
 import { photo } from '../media'
 import {
+  clipLengths,
   dateString,
   distance,
   formatDistance,
   isStationary,
+  maxTripPhotos,
   modeLabel,
   transports,
   uid,
@@ -44,6 +46,8 @@ import './home.css'
 
 type Save = (legs: Leg[], replace: boolean, again?: boolean) => void
 type Props = {
+  defaultSeconds: number
+  showPhotos: boolean
   initial: Partial<Leg>
   mode: 'new' | 'edit' | 'return' | 'next' | 'clone'
   close: () => void
@@ -195,7 +199,15 @@ function SampleChoice({ replace, set }: { replace: boolean; set: (v: boolean) =>
   )
 }
 
-export function LegDialog({ initial, mode: kind, close, save, replaceSample }: Props) {
+export function LegDialog({
+  initial,
+  mode: kind,
+  close,
+  save,
+  replaceSample,
+  defaultSeconds,
+  showPhotos,
+}: Props) {
   const [draft, setDraft] = useState<EntryDraft>(() => {
     const single = isStationary(initial.mode)
     return {
@@ -227,8 +239,9 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
   const [start, setStart] = useState(initial.start || dateString())
   const [end, setEnd] = useState(initial.end || initial.start || dateString())
   const [note, setNote] = useState(initial.note || '')
-  const [seconds, setSeconds] = useState(initial.seconds || 4)
+  const [seconds, setSeconds] = useState(initial.seconds ?? defaultSeconds)
   const [photos, setPhotos] = useState(initial.photos || [])
+  const full = photos.length >= maxTripPhotos
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [replace, setReplace] = useState(replaceSample)
@@ -290,8 +303,13 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
     setBusy(true)
     setError('')
     try {
-      if (files.length + photos.length > 12)
-        throw Error(tr('每一段最多可以加 12 张照片。', 'Add up to 12 photos per trip.'))
+      if (files.length + photos.length > maxTripPhotos)
+        throw Error(
+          tr(
+            '每段最多 3 张照片，还能添加 ' + (maxTripPhotos - photos.length) + ' 张。',
+            'Up to 3 photos per trip. You can add ' + (maxTripPhotos - photos.length) + ' more.'
+          )
+        )
       const images: string[] = []
       for (const file of files) images.push(await photo(file))
       setPhotos([...photos, ...images])
@@ -633,14 +651,23 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
           {chosen ? <img src={artFor(chosen)} alt="" /> : <Sticker />}
           {chosen ? tr('更换贴纸', 'Change sticker') : tr('添加贴纸', 'Add sticker')}
         </button>
-        <label className="secondary photo-button">
+        <label className="secondary photo-button" title={tr('每段最多 3 张照片', 'Up to 3 photos per trip')}>
           <ImagePlus />
-          {busy ? tr('读取中…', 'Loading…') : tr('添加照片', 'Add photos')}
+          {busy
+            ? tr('读取中…', 'Loading…')
+            : full
+              ? tr('照片已满', 'Photos full')
+              : tr('添加照片', 'Add photos')}
+          {photos.length <= maxTripPhotos && (
+            <small>
+              {photos.length}/{maxTripPhotos}
+            </small>
+          )}
           <input
             className="sr"
             type="file"
             multiple
-            disabled={busy}
+            disabled={busy || full}
             aria-label={tr('添加照片', 'Add photos')}
             accept="image/jpeg,image/png,image/webp,image/heic,image/avif"
             onChange={(e) => {
@@ -656,7 +683,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
             value={seconds}
             onChange={(e) => setSeconds(+e.target.value)}
           >
-            {[...new Set([2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, seconds])]
+            {[...new Set([...clipLengths, defaultSeconds, seconds])]
               .sort((a, b) => a - b)
               .map((n) => (
                 <option key={n} value={n}>
@@ -670,17 +697,67 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
       {!!photos.length && (
         <div className="photos">
           {photos.map((item, i) => (
-            <span key={i}>
-              <img src={item} alt={tr('行程照片 ', 'Trip photo ') + (i + 1)} />
-              <button
-                aria-label={tr('移除照片 ', 'Remove photo ') + (i + 1)}
-                onClick={() => setPhotos(photos.filter((_, j) => i !== j))}
-              >
-                <X />
-              </button>
-            </span>
+            <Fragment key={i}>
+              {i > 0 && (
+                <button
+                  type="button"
+                  className="swap-photos"
+                  disabled={busy}
+                  aria-label={tr(
+                    '交换第 ' + i + ' 和第 ' + (i + 1) + ' 张照片',
+                    'Swap photos ' + i + ' and ' + (i + 1)
+                  )}
+                  title={tr('交换播放顺序', 'Swap order')}
+                  onClick={() => {
+                    const next = photos.slice()
+                    next[i - 1] = photos[i]
+                    next[i] = photos[i - 1]
+                    setPhotos(next)
+                  }}
+                >
+                  <ArrowLeftRight />
+                </button>
+              )}
+              <span>
+                <img src={item} alt={tr('行程照片 ', 'Trip photo ') + (i + 1)} />
+                <b aria-hidden="true">{i + 1}</b>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={tr('移除照片 ', 'Remove photo ') + (i + 1)}
+                  onClick={() => {
+                    setPhotos(photos.filter((_, j) => i !== j))
+                    setError('')
+                  }}
+                >
+                  <X />
+                </button>
+              </span>
+            </Fragment>
           ))}
-          <small>{tr('每张照片增加 1.8 秒', 'Each photo adds 1.8 seconds')}</small>
+          <small>
+            {!showPhotos
+              ? tr(
+                  '照片已隐藏。可在「画面」里打开「随行程播放照片」。',
+                  'Photos are hidden. Turn on “Play photos during trips” in Style.'
+                )
+              : photos.length > maxTripPhotos
+                ? tr(
+                    '已保留原有照片，每 3 张一组依次叠放。',
+                    'All saved photos are kept and stacked in groups of three.'
+                  )
+                : photos.length > 1
+                  ? tr(
+                      '照片按编号依次叠放。点双箭头调整顺序，不额外加时。',
+                      'Photos stack in order within the clip. Use the arrows to swap them.'
+                    )
+                  : tr(
+                      single ? '照片在这段时间内播放，不额外加时。' : '照片随路线一起播放，不额外加时。',
+                      single
+                        ? 'Photos play within the clip duration.'
+                        : 'Photos play as you travel, within the clip duration.'
+                    )}
+          </small>
         </div>
       )}
       <input
@@ -688,9 +765,9 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
         placeholder={
           home
             ? tr('写一句在家的回忆（可选）', 'Add a memory from home (optional)')
-            : tr('写一句旅途回忆，抵达时显示（可选）', 'Add an arrival caption (optional)')
+            : tr('写一句旅途回忆（可选）', 'Add a trip caption (optional)')
         }
-        aria-label={home ? tr('在家的回忆', 'Home caption') : tr('旅途回忆', 'Arrival caption')}
+        aria-label={home ? tr('在家的回忆', 'Home caption') : tr('旅途回忆', 'Trip caption')}
         maxLength={58}
         value={note}
         onChange={(e) => setNote(e.target.value)}
@@ -769,11 +846,13 @@ type Draft = {
 }
 export function BulkDialog({
   year: initial,
+  defaultSeconds,
   sample,
   save,
   close,
 }: {
   year: number
+  defaultSeconds: number
   sample: boolean
   save: Save
   close: () => void
@@ -843,7 +922,7 @@ export function BulkDialog({
         end: d.end,
         photos: [],
         note: '',
-        seconds: 4,
+        seconds: defaultSeconds,
       })
     }
     save(legs, replace)

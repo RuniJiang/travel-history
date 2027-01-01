@@ -177,7 +177,7 @@ export function Preview({
     if (fixed) return
     player.pause()
     const v = manual ?? frame.current?.view ?? film.home
-    setManual({ ...v, zoom: clamp(v.zoom * by, 0.66, 1500000) })
+    setManual({ ...v, zoom: clamp(v.zoom * by, Math.min(v.zoom, 0.66), 1500000) })
   }
   const jump = (step: number) => {
     const i = active ? t.clips.indexOf(active) : -1

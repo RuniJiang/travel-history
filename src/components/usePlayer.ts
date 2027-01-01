@@ -9,6 +9,9 @@ export function usePlayer(duration: number, audio: Project['audio'], notify: (te
   const [time, setTime] = useState(0)
   const [reset, setReset] = useState(0)
   const current = useRef(0)
+  // After a trip edit, the still preview can show the completed stack.
+  // Play it from the beginning once, unless the user scrubs somewhere else.
+  const playFrom = useRef<number | undefined>(undefined)
   const start = useRef(0)
   const loop = useRef(0)
   const signal = useRef(0)
@@ -24,13 +27,15 @@ export function usePlayer(duration: number, audio: Project['audio'], notify: (te
     current.current = s
     setTime(s)
   }
-  function seek(s: number, limit = duration) {
+  function seek(s: number, limit = duration, replayAt?: number) {
     pause()
+    playFrom.current = replayAt
     setReset((r) => r + 1)
     update(clamp(s, 0, limit))
   }
-  async function play(position = current.current) {
+  async function play(position = playFrom.current ?? current.current) {
     if (!duration) return
+    playFrom.current = undefined
     pause()
     const id = signal.current
     setReset((r) => r + 1)

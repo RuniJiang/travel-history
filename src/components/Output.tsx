@@ -483,6 +483,18 @@ export function About({ close }: { close: () => void }) {
         </p>
         <p>
           {tr(
+            '每段可以添加 3 张照片。照片随路线依次叠放，不额外加时。点缩略图之间的双箭头调整顺序。点行程左边的图标预览叠放效果，再点播放可从这段开头看动画。',
+            'Add up to three photos per trip. Photos stack in order as the route unfolds, within the clip duration. Use the arrows to swap them. Click the trip icon to preview the stack, then press Play to watch from the start of that trip.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '新增行程默认每段 2 秒。在「行程 → 时长」可一键统一时长。点行程名称可单独调整某一段，下次批量修改时勾选「保留单独设置的时长」即可跳过这些片段。',
+            'New trips default to 2 seconds. Use “Trips → Timing” to set all durations. Click a trip name to adjust that clip. Choose “Keep custom durations” to preserve those changes next time.'
+          )}
+        </p>
+        <p>
+          {tr(
             '拖动地球可自由查看，播放时会回到自动镜头。拖动时间轴定位，空格播放或暂停，左右键跳转一秒。速度和画面比例也会应用到导出的视频。',
             'Drag the globe to explore. Press Play to follow your route again. Drag the timeline to jump to a moment, press Space to play or pause, or use the left and right arrow keys to move one second at a time. The exported video keeps your speed and aspect ratio.'
           )}

@@ -8,6 +8,7 @@ import {
   formats,
   isStationary,
   palettes,
+  projectSeconds,
   repeatStyleFor,
   transports,
   uid,
@@ -82,6 +83,7 @@ export async function listProjects(): Promise<ProjectInfo[]> {
 function withMapDefaults(p: Project): Project {
   return {
     ...p,
+    defaultSeconds: projectSeconds(p.defaultSeconds),
     keepRoutes: p.keepRoutes ?? true,
     introStickers: p.introStickers ?? true,
     repeatStyle: repeatStyleFor(p.repeatStyle),
@@ -288,6 +290,7 @@ export async function readBackup(file: File): Promise<Project> {
     result.theme = p.theme
     result.repeatStyle = repeatStyleFor(p.repeatStyle)
     result.speed = clamp(p.speed, 0.25, 4)
+    result.defaultSeconds = projectSeconds(p.defaultSeconds)
     result.vehicleSize = Number.isFinite(p.vehicleSize) ? clamp(p.vehicleSize, 0, 2) : 1
     for (const k of [
       'intro',

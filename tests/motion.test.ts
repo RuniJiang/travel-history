@@ -101,9 +101,13 @@ test('One movie without intro or outro begins on its route, ends on its destinat
   assert.equal(frame(0).progress, 0)
   assert.equal(frame(0).fade, 1)
   assert.equal(frame(0).transition, 1)
-  assert.equal(frame(2).photo, -1)
-  assert.ok(frame(4).photo >= 0)
-  assert.ok(frame(6).photo >= 1)
+  assert.equal(frame(0).photo, 0)
+  assert.equal(t.duration, 2)
+  for (const s of [0.34, 1.2]) {
+    assert.ok(frame(s).progress > 0 && frame(s).progress < 1)
+    assert.ok(frame(s).photo > 0 && frame(s).photo < 1)
+  }
+  assert.equal(frame(t.duration).photo, 1)
   assert.equal(frame(t.duration).progress, 1)
   assert.equal(frame(t.duration).fade, 1)
 })

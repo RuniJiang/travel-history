@@ -6,6 +6,7 @@ import { art, card, flare, ink, lettering, mix, paper, pop, type Ctx } from './i
 import { screenPath, type Motion } from './motion'
 import { paperView } from './paper.js'
 import { labelSlot, type Box } from './placement'
+import type { ShotLayout } from './photoLayout'
 import { dot, type MapParams, type MapHit } from './routes'
 
 const labelFont = 'Journal, Nunito, "PingFang SC", sans-serif'
@@ -29,7 +30,7 @@ export function pinLayer(
   w: number,
   h: number,
   size: number,
-  centerY: number
+  shots: ShotLayout[]
 ) {
   const rows = markerPlan(
     legs,
@@ -38,16 +39,17 @@ export function pinLayer(
   )
   const slots = new Map<Marker, Pose>()
   const wide = w > h
-  const beside = !wide && h < 1000
   function arrange(ctx: Ctx, index: number) {
     const leg = legs[index]
     const route = routes[index]
-    const project = paperView(route.view, w / 2, centerY, size * route.view.zoom).project
+    const shot = shots[index]
+    const project = paperView(route.view, shot.x, shot.y, size * route.view.zoom).project
     const path = screenPath(route, project, leg.mode === 'plane' || leg.mode === 'ufo')
     const ticket = wide ? (p.showDistance ? 528 : 444) : 590
-    const boxes: Box[] = [{ x: wide ? ticket / 2 + 31 : w / 2, y: h > w ? 123 : 95, w: ticket, h: 123 }]
-    if (wide && route.view.zoom > 4.5) boxes.push({ x: w - 116, y: 111, w: 170, h: 170 })
-    if (leg.note)
+    const boxes: Box[] = [{ x: wide ? ticket / 2 + 31 : w / 2, y: shot.headingY, w: ticket, h: 123 }]
+    if (wide && route.view.zoom > 4.5) boxes.push({ x: shot.insetX, y: 111, w: 170, h: 170 })
+    if (shot.album) boxes.push(shot.album)
+    else if (leg.note)
       boxes.push({ x: w / 2, y: h - (h > w ? 105 : 59), w: Math.min(w - 50, leg.note.length * 32 + 66), h: 70 })
     for (let k = 1; k < 12; k++) {
       const mid = path(k / 12)
@@ -59,8 +61,8 @@ export function pinLayer(
       const pos = project(coords(marker.place))
       if (!pos) continue
       const [x, y] = pos
-      const prefer = x < w / 2 - 0.01 ? -1 : x > w / 2 + 0.01 ? 1 : y < h / 2 ? 1 : -1
-      const imageSize = marker.art ? 110 : 0
+      const prefer = x < shot.x - 0.01 ? -1 : x > shot.x + 0.01 ? 1 : y < shot.y ? 1 : -1
+      const imageSize = marker.art ? (shot.album && h < 1000 && !wide ? 84 : 110) : 0
       const labelWidth = p.showLabels
         ? Math.min(206, ctx.measureText(displayPlace(marker.place).name).width) + 28
         : 0
@@ -97,17 +99,17 @@ export function pinLayer(
     const home = legs[marker.index].mode === 'home'
     const scale = home ? 0.78 + 0.22 * bounce : 0.89 + 0.11 * bounce
     const normal = h > w ? 268 : 227
-    const artSize = mix(normal, beside ? 172 : h >= 1000 ? 218 : normal, album)
+    const artSize = mix(normal, !wide && h < 1000 ? 158 : h >= 1000 ? 218 : normal, album)
     ctx.save()
     ctx.font = '700 36px Caveat,Journal,sans-serif'
     const labelWidth = Math.min(
-      w * (0.65 - (beside ? 0.3 * album : 0)),
+      w * (0.65 - (wide ? 0.16 * album : 0)),
       Math.max(161, ctx.measureText(displayPlace(marker.place).name).width + 47)
     )
     ctx.restore()
     return {
-      dx: -album * w * (beside ? 0.282 : wide ? 0.095 : 0),
-      dy: -album * h * (h >= 1000 ? 0.228 : 0),
+      dx: 0,
+      dy: 0,
       size: marker.art ? artSize * scale : 0,
       labelWidth,
       angle: home ? -0.085 + 0.07 * bounce : -0.046,

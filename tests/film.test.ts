@@ -205,18 +205,18 @@ test('Past ink is seekable, skips homes, and never bridges GPX gaps or the far s
   assert.deepEqual(draw(0), [])
 })
 
-test('A home makes space for its photos only during the photo part of the scene', () => {
+test('A home shares the frame with its photos for the whole clip', () => {
   const leg = { ...house, photos: ['portrait', 'landscape'] }
   const p = { ...blank(), legs: [leg], intro: false }
   const frame = (seconds: number, photos: boolean) => {
     const t = timeline({ ...p, showPhotos: photos })
     return sceneMotion(t.clips[0], seconds, homeView([leg]), [routeMotion(leg)], t, photos)
   }
-  assert.equal(frame(1, true).album, 0)
-  assert.equal(frame(4, true).album, 1)
-  assert.equal(frame(6, true).album, 1)
-  assert.equal(frame(3.9, false).album, 0)
-  assert.equal(frame(3.9, false).photo, -1)
+  assert.equal(frame(0, true).album, 1)
+  assert.equal(frame(1, true).album, 1)
+  assert.equal(frame(2, true).album, 1)
+  assert.equal(frame(1, false).album, 0)
+  assert.equal(frame(1, false).photo, -1)
 })
 
 test('Repeated and reverse arcs share one stroke, without changing the total distance', () => {

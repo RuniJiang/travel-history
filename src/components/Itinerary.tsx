@@ -23,6 +23,7 @@ import {
   CopyPlus,
   Route,
   Camera,
+  Timer,
 } from 'lucide-react'
 import { vehicle, artFor } from '../assets'
 import {
@@ -61,6 +62,7 @@ export type ItineraryProps = {
   action: (type: LegAction, l: Leg, target?: Leg) => void
   add: () => void
   bulk: () => void
+  timing: () => void
   clear: () => void
   byYear: (s: string) => void
   sort: () => void
@@ -75,6 +77,7 @@ export function Itinerary({
   action,
   add,
   bulk,
+  timing,
   clear,
   byYear,
   sort,
@@ -415,6 +418,11 @@ export function Itinerary({
           <button onClick={bulk}>
             <ClipboardList />
             {tr('批量录入', 'Paste trips')}
+          </button>
+          <i className="divider" />
+          <button onClick={timing} title={tr('批量设置片段时长', 'Set clip durations')} aria-haspopup="dialog">
+            <Timer />
+            {tr('时长', 'Timing')}
           </button>
           {p.legs.length > 0 && (
             <>
