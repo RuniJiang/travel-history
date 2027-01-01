@@ -300,10 +300,26 @@ export function mapRoutes(m: MapParams) {
       // A return along a path that is already inked needs only its actor.
       // Retracing the same dashes in reverse fills the gaps and thickens the line.
       if (!p.keepRoutes || !m.history.repeated(i)) {
-        if (appearance) trail(ctx, path, 1, '#577d83', true, route, leg.track?.illustrated)
+        if (appearance && progress < 1) {
+          // Clear the dotted guide before arrival so its gaps don't flash
+          // when the completed path moves to the background layer.
+          ctx.save()
+          ctx.globalAlpha *= ease((1 - progress) / 0.16)
+          trail(ctx, path, 1, '#577d83', true, route, leg.track?.illustrated)
+          ctx.restore()
+        }
         ctx.save()
         if (p.keepRoutes) ctx.globalAlpha = baseAlpha
-        trail(ctx, path, progress, color, false, route, leg.track?.illustrated)
+        trail(
+          ctx,
+          path,
+          progress,
+          color,
+          false,
+          route,
+          leg.track?.illustrated,
+          p.keepRoutes ? 'past' : 'active'
+        )
         ctx.restore()
       }
       vehicle = { leg, path, t: progress, size: 112 * (1 - 0.74 * ease((progress - 0.974) / 0.026)), span: 0 }

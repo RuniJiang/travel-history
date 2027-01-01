@@ -10,6 +10,7 @@ import {
   palettes,
   projectSeconds,
   repeatStyleFor,
+  distancePositionFor,
   transports,
   uid,
   validDate,
@@ -85,6 +86,8 @@ function withMapDefaults(p: Project): Project {
     ...p,
     defaultSeconds: projectSeconds(p.defaultSeconds),
     keepRoutes: p.keepRoutes ?? true,
+    distancePosition: distancePositionFor(p.distancePosition),
+    showMiniGlobe: p.showMiniGlobe ?? true,
     introStickers: p.introStickers ?? true,
     repeatStyle: repeatStyleFor(p.repeatStyle),
     flatMap: p.flatMap === true,
@@ -289,6 +292,7 @@ export async function readBackup(file: File): Promise<Project> {
     result.ratio = p.ratio
     result.theme = p.theme
     result.repeatStyle = repeatStyleFor(p.repeatStyle)
+    result.distancePosition = distancePositionFor(p.distancePosition)
     result.speed = clamp(p.speed, 0.25, 4)
     result.defaultSeconds = projectSeconds(p.defaultSeconds)
     result.vehicleSize = Number.isFinite(p.vehicleSize) ? clamp(p.vehicleSize, 0, 2) : 1
@@ -302,6 +306,7 @@ export async function readBackup(file: File): Promise<Project> {
       'showWishes',
       'showDates',
       'showDistance',
+      'showMiniGlobe',
       'showLabels',
       'showPhotos',
     ] as const)

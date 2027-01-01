@@ -1,9 +1,45 @@
 import { Globe2, Map as MapIcon } from 'lucide-react'
 import { tr } from '../i18n'
-import { repeatStyles, type RepeatStyle } from '../model'
+import { distancePositions, repeatStyles, type DistancePosition, type RepeatStyle } from '../model'
 import { Toggle } from './Common'
 
 type Choice<T> = { value: T; onChange: (next: T) => void }
+
+export function DistancePicker({ value, onChange }: Choice<DistancePosition>) {
+  const label = tr('累计里程', 'Running total')
+  const names = {
+    ticket: tr('顶部合并', 'In ticket'),
+    bottom: tr('底部独立', 'At bottom'),
+    off: tr('关闭', 'Off'),
+  }
+  const hints = {
+    ticket: tr(
+      '左侧显示本段距离，右侧累计全程里程。',
+      'Trip distance on the left, running total on the right.'
+    ),
+    bottom: tr(
+      '顶部显示本段距离，底部白色横幅显示累计里程。',
+      'Trip distance at the top, running total on a separate white ticket below.'
+    ),
+    off: tr(
+      '途中只显示本段距离，片头和片尾保留总里程。',
+      'Only trip distance during travel. The intro and recap still show the total.'
+    ),
+  }
+  return (
+    <div className="distance-picker">
+      <div>{label}</div>
+      <div className="choices" role="group" aria-label={label}>
+        {distancePositions.map((position) => (
+          <button key={position} aria-pressed={value === position} onClick={() => onChange(position)}>
+            {names[position]}
+          </button>
+        ))}
+      </div>
+      <p className="map-tip">{hints[value]}</p>
+    </div>
+  )
+}
 
 export function ProjectionPicker({ value, onChange }: Choice<boolean>) {
   return (

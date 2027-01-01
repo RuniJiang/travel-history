@@ -1,4 +1,4 @@
-import type { Leg, RepeatStyle } from '../model'
+import { clamp, type Leg, type RepeatStyle } from '../model'
 import type { Ctx } from './ink'
 import { screenPath, type Motion, type Projector } from './motion'
 import type { Box } from './placement'
@@ -70,15 +70,17 @@ export function trail(
     a = b
   }
   if (pen) {
-    const past = style === 'past'
+    // Match the resting line before the next clip begins. Amount is 1 on
+    // the retained layer, including when seeking straight to a later trip.
+    const settled = style === 'past' ? clamp((amount - 0.84) / 0.16) : 0
     if (faint) ctx.globalAlpha *= 0.5
-    else if (past) ctx.globalAlpha *= 0.88
+    else ctx.globalAlpha *= 1 - settled * 0.12
     if (!route.track || simplified) ctx.setLineDash(mini ? [3, 4] : faint ? [3, 11] : [10, 11])
     ctx.strokeStyle = '#fffdf4'
-    ctx.lineWidth = mini ? 3.8 : faint ? 6 : past ? 7.4 : 8.2
+    ctx.lineWidth = mini ? 3.8 : faint ? 6 : 8.2 - settled * 0.8
     ctx.stroke()
     ctx.strokeStyle = color
-    ctx.lineWidth = mini ? 2.1 : faint ? 3.3 : past ? 4.1 : 4.9
+    ctx.lineWidth = mini ? 2.1 : faint ? 3.3 : 4.9 - settled * 0.8
     ctx.stroke()
   }
   ctx.restore()
@@ -119,7 +121,7 @@ export function routeHistory(legs: Leg[], routes: Motion[], style: RepeatStyle =
   function history(ctx: Ctx, project: Projector, count: number, color: string, inset = false) {
     for (const { index, cached, flight, lane, simplified } of paths) {
       if (index >= count) break
-      const path = screenPath(cached, project, flight, lane)
+      const path = inset ? (v: number) => project(cached.path(v)) : screenPath(cached, project, flight, lane)
       trail(ctx, path, 1, color, false, cached, simplified, inset ? 'inset' : 'past')
     }
   }

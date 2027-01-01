@@ -6,7 +6,7 @@ import { art, card, flare, ink, lettering, mix, paper, pop, type Ctx } from './i
 import { screenPath, type Motion } from './motion'
 import { paperView } from './paper.js'
 import { labelSlot, type Box } from './placement'
-import type { ShotLayout } from './photoLayout'
+import { overlayBoxes, type ShotLayout } from './photoLayout'
 import { dot, type MapParams, type MapHit } from './routes'
 
 const labelFont = 'Journal, Nunito, "PingFang SC", sans-serif'
@@ -45,12 +45,7 @@ export function pinLayer(
     const shot = shots[index]
     const project = paperView(route.view, shot.x, shot.y, size * route.view.zoom).project
     const path = screenPath(route, project, leg.mode === 'plane' || leg.mode === 'ufo')
-    const ticket = wide ? (p.showDistance ? 528 : 444) : 590
-    const boxes: Box[] = [{ x: wide ? ticket / 2 + 31 : w / 2, y: shot.headingY, w: ticket, h: 123 }]
-    if (wide && route.view.zoom > 4.5) boxes.push({ x: shot.insetX, y: 111, w: 170, h: 170 })
-    if (shot.album) boxes.push(shot.album)
-    else if (leg.note)
-      boxes.push({ x: w / 2, y: h - (h > w ? 105 : 59), w: Math.min(w - 50, leg.note.length * 32 + 66), h: 70 })
+    const boxes: Box[] = overlayBoxes(shot)
     for (let k = 1; k < 12; k++) {
       const mid = path(k / 12)
       if (mid) boxes.push({ x: mid[0], y: mid[1], w: 63, h: 52 })

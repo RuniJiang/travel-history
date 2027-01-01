@@ -6,6 +6,21 @@
 .projection-picker button {
   gap: 7px;
 }
+.distance-picker {
+  font-size: 14px;
+  padding: 5px 0 10px;
+  border-bottom: 1px dashed var(--line);
+  margin-bottom: 4px;
+}
+.distance-picker .choices {
+  margin: 8px 0;
+  gap: 6px;
+}
+.distance-picker button {
+  font-size: 13px;
+  min-height: 38px;
+  padding-inline: 3px;
+}
 .repeat-picker button {
   flex-direction: column;
   padding: 6px 0 8px;

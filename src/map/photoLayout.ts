@@ -1,49 +1,104 @@
-import { clamp, maxTripPhotos } from '../model'
+import { clamp, maxTripPhotos, type DistancePosition } from '../model'
 import type { Box } from './placement'
 
 export type ShotLayout = {
   x: number
   y: number
-  headingY: number
-  insetX: number
+  heading: Box
+  globe?: Box
+  banner?: Box
+  note?: Box
   album?: Box
   limits?: { dx: number; dy: number }
 }
 
-// Fit the actual geography in the free area. The reserved region is stable
-// for the whole clip, even when portrait and landscape photos alternate.
-export function shotLayout(w: number, h: number, photos: boolean): ShotLayout {
-  const wide = w > h
-  if (!photos)
-    return {
-      x: w / 2,
-      y: h * (wide ? 0.51 : h > w ? 0.521 : 0.567),
-      headingY: h > w ? 123 : 95,
-      insetX: w - 116,
+type Overlays = { distance: boolean; globe: boolean; position: DistancePosition }
+
+// Use the same reserved boxes for the camera, place labels, album and overlays.
+// The ticket, locator and counter never move when a clip gains or loses photos.
+export function shotLayout(
+  w: number,
+  h: number,
+  photos: boolean,
+  options: Overlays = { distance: true, globe: true, position: 'ticket' },
+  caption = ''
+): ShotLayout {
+  const wide = w > h,
+    tall = h >= 1000,
+    square = w === h
+  const merged = options.distance && options.position === 'ticket'
+  const top = tall ? 113 : (square ? 83 : 95) + (merged ? 9 : 0)
+  const width = wide ? (merged ? 612 : options.distance ? 528 : 444) : options.globe ? 504 : merged ? 612 : 590
+  const heading = {
+    x: wide ? width / 2 + 31 : options.globe ? 281 : w / 2,
+    y: top,
+    w: width,
+    h: merged ? 146 : 123,
+  }
+  const diameter = wide ? 150 : square ? 122 : 136
+  const globe = options.globe
+    ? { x: w - diameter / 2 - (wide ? 31 : 29), y: wide ? 104 : top, w: diameter, h: diameter }
+    : undefined
+  const banner =
+    options.position === 'bottom' && options.distance
+      ? {
+          x: wide ? 238 : w / 2,
+          y: h - (wide ? 78 : tall ? 111 : square ? 61 : 68),
+          w: 412,
+          h: square ? 78 : 88,
+        }
+      : undefined
+  const freeTop = heading.y + heading.h / 2 + 3
+  const bottom = banner ? banner.y - banner.h / 2 - 19 : h - (tall ? 66 : 18)
+  const note =
+    caption && !photos
+      ? {
+          x: wide && banner ? 909 : w / 2,
+          y: banner ? (wide ? banner.y : bottom - 34) : h - (h > w ? 105 : 59),
+          w: Math.min(wide && banner ? 665 : w - 50, caption.length * 32 + 66),
+          h: 70,
+        }
+      : undefined
+  const fixed = { heading, globe, banner, note }
+  if (!photos) {
+    if (!wide && banner) {
+      const end = note ? note.y - 42 : bottom
+      return {
+        ...fixed,
+        x: w / 2,
+        y: (freeTop + end) / 2,
+        limits: { dx: w * 0.234, dy: (end - freeTop) * 0.315 },
+      }
     }
-  if (wide)
     return {
+      ...fixed,
+      x: w / 2,
+      y: h * (wide ? (merged ? 0.53 : 0.51) : h > w ? 0.521 : 0.567),
+    }
+  }
+  if (wide) {
+    const start = globe ? globe.y + globe.h / 2 + 12 : 62
+    return {
+      ...fixed,
       x: 414,
-      y: 395,
-      headingY: 95,
-      insetX: 726,
-      album: { x: 1034, y: h / 2 + 5, w: 454, h: 606 },
+      y: banner ? 372 : 395,
+      album: { x: 1034, y: (start + 676) / 2, w: 454, h: 676 - start },
       limits: { dx: 228, dy: 154 },
     }
-  const tall = h >= 1000
-  const square = h === w
-  const height = tall ? 510 : square ? 306 : 390
-  const top = h - height - (tall ? 66 : 18)
-  const headingY = tall ? 113 : 82
-  const freeTop = headingY + 64
-  return {
-    x: w / 2,
-    y: (freeTop + top) / 2 + 1,
-    headingY,
-    insetX: w - 116,
-    album: { x: w / 2, y: top + height / 2, w: tall ? 574 : 504, h: height },
-    limits: { dx: 172, dy: (top - freeTop) * 0.28 },
   }
+  const height = banner ? (tall ? 459 : square ? 241 : 315) : tall ? 510 : square ? 306 : 390
+  const albumTop = bottom - height
+  return {
+    ...fixed,
+    x: w / 2,
+    y: (freeTop + albumTop) / 2 + 1,
+    album: { x: w / 2, y: albumTop + height / 2, w: tall ? 574 : 504, h: height },
+    limits: { dx: 172, dy: (albumTop - freeTop) * 0.28 },
+  }
+}
+
+export function overlayBoxes(shot: ShotLayout) {
+  return [shot.heading, shot.globe, shot.banner, shot.album, shot.note].filter((box): box is Box => !!box)
 }
 
 // Derive the entire stack from clip time. Scrubbing backwards or exporting a
@@ -97,8 +152,17 @@ export function cardSlot(box: Box, count: number, index: number, aspect: number)
   const horizontal = box.w > box.h
   const [dx, dy, mw, mh, angle] = (horizontal ? across : down)[count - 1][index]
   const a = (angle * Math.PI) / 180
+  const sin = Math.abs(Math.sin(a)),
+    cos = Math.cos(a)
   const maxHeight = !horizontal && aspect < 1 && count === 3 ? 0.485 : mh
-  const wt = Math.min(mw * w - pad * 2, (maxHeight * h - pad * 2.65) * aspect)
+  // Fit the rotated paper (including its asymmetric borders) before positioning it.
+  // A panorama can be too tall to fit above the counter even if its center is clamped.
+  const wt = Math.min(
+    mw * w - pad * 2,
+    (maxHeight * h - pad * 2.65) * aspect,
+    (w - pad * (2 * cos + 2.65 * sin)) / (cos + sin / aspect),
+    (h - pad * (2 * sin + 2.65 * cos)) / (sin + cos / aspect)
+  )
   const ht = wt / aspect
   // Pull thin prints closer together so portraits still overlap on a
   // horizontal fan and wide panoramas still overlap in a vertical stack.
@@ -106,8 +170,6 @@ export function cardSlot(box: Box, count: number, index: number, aspect: number)
   const sy = Math.min(h, (ht + 2.65 * pad) * (horizontal ? 2 : count === 2 ? 2.2 : 2.76))
   // Prevent a rotated portrait or panorama from touching the map, ticket
   // or caption. All four corners stay within the reserved region.
-  const sin = Math.abs(Math.sin(a)),
-    cos = Math.cos(a)
   const bw = (wt + 2 * pad) * cos + (ht + 2.65 * pad) * sin
   const bh = (ht + 2.65 * pad) * cos + (wt + 2 * pad) * sin
   return {

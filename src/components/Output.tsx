@@ -505,6 +505,12 @@ export function About({ close }: { close: () => void }) {
         </p>
         <p>
           {tr(
+            '在「画面 → 行程显示」设置累计里程。选「顶部合并」时，左侧显示本段距离，右侧显示已走过的总里程。也可移到底部或关闭。右上角的迷你地球标出当前位置，可单独开关。',
+            'Under “Style → Trip overlays”, choose “In ticket” to show trip distance on the left and the running total on the right. Move the total to the bottom or turn it off. Toggle “Mini globe” separately to show your location in the upper right.'
+          )}
+        </p>
+        <p>
+          {tr(
             '点「导出图片」直接预览和下载全程地图。这里可以单独调整比例、地图、往返路线和二维码。想在片尾邀请朋友制作地图，可以在「导出视频」里开启「片尾二维码」。扫码链接不包含你的项目。',
             'Choose “Export image” to preview and download your map as a PNG. Change the aspect ratio, map, routes and QR code independently. To invite friends to make their own map, enable “Closing QR code” in “Export video”. The link contains no project data.'
           )}

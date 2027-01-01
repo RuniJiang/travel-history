@@ -19,7 +19,7 @@ import { palettes, type Clip, type Decorations, type Project, type Theme } from 
 import { dataURL, decode, photo } from '../media'
 import { stickerSearch } from '../stickerNames'
 import { RatioPicker, Toggle } from './Common'
-import { ProjectionPicker, QRPicker, RepeatHint, RepeatPicker } from './MapOptions'
+import { DistancePicker, ProjectionPicker, QRPicker, RepeatHint, RepeatPicker } from './MapOptions'
 import { FeedbackButton } from './Feedback'
 
 export type PanelProps = {
@@ -326,7 +326,6 @@ export function StylePanel({
     ['showWishes', tr('地图上的地点插画', 'Landmark illustrations')],
     ['showLabels', tr('地点名称', 'Place names')],
     ['showDates', tr('日期', 'Dates')],
-    ['showDistance', tr('里程', 'Distance')],
     ['showPhotos', tr('随行程播放照片', 'Play photos during trips')],
   ] as const
   return (
@@ -339,6 +338,28 @@ export function StylePanel({
         <small>{tr('默认 ' + p.defaultSeconds + ' 秒', 'Default ' + p.defaultSeconds + 's')}</small>
         <ChevronRight />
       </button>
+      <h2>{tr('行程显示', 'Trip overlays')}</h2>
+      <div className="toggles">
+        <Toggle
+          label={tr('里程', 'Distance')}
+          checked={p.showDistance}
+          onChange={(showDistance) => patch({ showDistance })}
+        />
+        {p.showDistance && (
+          <DistancePicker
+            value={p.distancePosition}
+            onChange={(distancePosition) => patch({ distancePosition })}
+          />
+        )}
+        <Toggle
+          label={tr('迷你地球', 'Mini globe')}
+          checked={p.showMiniGlobe}
+          onChange={(showMiniGlobe) => patch({ showMiniGlobe })}
+        />
+      </div>
+      <p className="map-tip">
+        {tr('右上角的小圆点跟着你的路线移动。', 'The dot on the globe tracks your location as you travel.')}
+      </p>
       <h2>{tr('全景地图', 'Overview map')}</h2>
       <ProjectionPicker value={p.flatMap} onChange={(flatMap) => patch({ flatMap })} />
       <p className="map-tip">

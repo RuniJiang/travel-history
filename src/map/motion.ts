@@ -128,6 +128,21 @@ export function cameraMove(from: View, to: View, t: number): View {
   return { lon: point[0], lat: point[1], zoom: Math.max(floor, Math.exp(logZoom)) }
 }
 
+// Most routes fit on one hemisphere with a stationary camera. For near-
+// antipodal trips or a cut to an unrelated location, bring the current point
+// just inside the rim instead of letting the locator vanish behind the globe.
+export function locatorView(routes: Motion[], index: number, progress: number, transition: number) {
+  const route = routes[index]
+  const previous = routes[index - 1]?.view
+  const target: Point = [route.view.lon, route.view.lat]
+  const center =
+    previous && transition < 1 ? geoInterpolate([previous.lon, previous.lat], target)(transition) : target
+  const point = route.path(progress)
+  const angle = geoDistance(center, point)
+  const [lon, lat] = angle > 1.12 ? geoInterpolate(center, point)(1 - 1.12 / angle) : center
+  return { lon, lat, zoom: 1 }
+}
+
 export function sceneMotion(
   clip: Clip | undefined,
   t: number,

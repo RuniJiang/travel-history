@@ -20,6 +20,12 @@ Make a travel video on a hand-drawn globe. Add dates and destinations, pick how 
 3. Scrub the timeline to check the route. Place stickers, add captions and choose a soundtrack from your device. Distances are estimates from the route points or your GPX track. These maps are for storytelling.
 4. Choose **Export video** and download the result. The editor supports landscape, portrait, square and 4∶5 video at 720p or 1080p. MP4 is preferred when supported. Available codecs and recording speed depend on the browser.
 
+### Follow the distance as you travel
+
+In **Style → Trip overlays**, keep **Distance** on to see each leg’s distance and the total. **Running total → In ticket** is the default. The left side of the white ticket shows the route, date, travel mode and leg distance. The right side counts up with the vehicle. Switch to **At bottom** for a separate white ticket, or **Off** to show only the leg distance during travel.
+
+The ticket stays in place across cuts. Return trips count in both directions, while Home and Check-in hold the previous total. The counter follows GPX and turnback paths, excludes hidden trips and respects the selected year. **Mini globe** independently shows your current position in the upper right. Both layouts work in Full video and Quick recap.
+
 ### Export a quick recap
 
 In **Export video**, switch between **Full video** and **Quick recap** to compare the previews and running times. Scrub to any trip and switch versions to compare the same moment in that trip. Download one, then switch to the other from the result screen. Both come from the same project. Switching versions, changing the aspect ratio or toggling the closing QR code here affects only this export. The dialog opens on Full video each time.

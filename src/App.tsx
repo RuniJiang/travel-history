@@ -264,7 +264,12 @@ export default function App({ initial }: { initial: Project }) {
     if (key === 'showQR' && next.outro) player.seek(updated.duration, updated.duration)
     else if (key === 'flatMap' && (next.intro || next.outro))
       player.seek(next.intro ? 0 : updated.duration, updated.duration)
-    else if (key === 'repeatStyle' && film.repeatPreview !== undefined) {
+    else if ((key === 'showMiniGlobe' || key === 'distancePosition') && !scene?.leg) {
+      // Show the controls in context when changing them from a cover or summary.
+      const trip =
+        updated.clips.find((c) => c.leg && !isStationary(c.leg.mode)) ?? updated.clips.find((c) => c.leg)
+      if (trip) player.seek(trip.start + trip.length * 0.56, updated.duration, 0)
+    } else if (key === 'repeatStyle' && film.repeatPreview !== undefined) {
       const repeat = updated.clips.find((c) => c.leg && c.index === film.repeatPreview)
       if (repeat?.leg) player.seek(repeat.start + (0.85 * repeat.leg.seconds) / p.speed, updated.duration)
     } else if (

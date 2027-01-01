@@ -73,6 +73,11 @@ export type RepeatStyle = (typeof repeatStyles)[number]
 export function repeatStyleFor(value: unknown): RepeatStyle {
   return repeatStyles.find((style) => style === value) ?? 'count'
 }
+export const distancePositions = ['ticket', 'bottom', 'off'] as const
+export type DistancePosition = (typeof distancePositions)[number]
+export function distancePositionFor(value: unknown): DistancePosition {
+  return distancePositions.find((position) => position === value) ?? 'ticket'
+}
 export const palettes = {
   lagoon: {
     name: '海盐蓝',
@@ -179,6 +184,8 @@ export interface Project {
   showWishes: boolean
   showDates: boolean
   showDistance: boolean
+  distancePosition: DistancePosition
+  showMiniGlobe: boolean
   showLabels: boolean
   showPhotos: boolean
   vehicleSize: number
@@ -268,6 +275,8 @@ export function blank(title = new Date().getFullYear() + ' 旅行手账'): Proje
     showWishes: true,
     showDates: true,
     showDistance: true,
+    distancePosition: 'ticket',
+    showMiniGlobe: true,
     showLabels: true,
     showPhotos: true,
     vehicleSize: 1,
@@ -332,13 +341,13 @@ export function visitedPlaces(legs: Leg[]) {
 export function stats(legs: Leg[], visits = visitedPlaces(legs)) {
   const counts = new Map<Mode, number>()
   const byDate = [...legs].sort((a, b) => a.start.localeCompare(b.start))
-  let km = 0,
-    days = 0,
+  // Keep the same addition order as the running counter, even for a manual reorder.
+  const km = legs.reduce((sum, leg) => sum + distance(leg), 0)
+  let days = 0,
     previous = -Infinity,
     photos = 0
   for (const leg of byDate) {
     counts.set(leg.mode, (counts.get(leg.mode) ?? 0) + 1)
-    km += distance(leg)
     photos += leg.photos.length
     const start = Date.parse(leg.start) / 86400000,
       end = Date.parse(leg.end) / 86400000

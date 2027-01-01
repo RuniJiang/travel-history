@@ -1,22 +1,19 @@
 import { photoAlbum } from './album'
-import { shotLayout } from './photoLayout'
+import { overlayBoxes, shotLayout } from './photoLayout'
+import { travelHeading, distanceBanner } from './ticket'
+import { distanceMeter } from './distanceMeter'
+import { miniGlobe } from './miniGlobe'
 import {
   clamp,
   clipAt,
-  dateRange,
   displayTitle,
   dimensions,
-  isStationary,
-  legMileage,
   mileage,
-  legHeading,
-  modeName,
   vehicleKey,
   palettes,
   timeline,
   type Clip,
   type Decorations,
-  type Leg,
   type Project,
   type Timeline,
 } from '../model'
@@ -56,61 +53,14 @@ export function sceneArt(items: Decorations[], clip?: Clip, seconds?: number) {
   )
 }
 
-function headingWidth(leg: Leg, p: Project, wide: boolean) {
-  if (isStationary(leg.mode) && p.showLabels) return p.showDates && leg.start !== leg.end ? 436 : 294
-  return wide ? (p.showDistance ? 528 : 444) : 590
-}
-
-function travelHeading(ctx: Ctx, leg: Leg, p: Project, w: number, h: number, top: number, alpha: number) {
-  const wide = w / h > 1.32
-  const single = isStationary(leg.mode) && p.showLabels
-  const length = headingWidth(leg, p, wide)
-  const x = wide ? length * 0.5 + 31 : w * 0.5
-  const reading = p.showDistance ? legMileage(leg) : ''
-  const date = p.showDates ? leg.dateLabel || dateRange(leg) : ''
-  const details = [date, modeName(leg)].filter(Boolean).join('  ·  ')
-  ctx.save()
-  ctx.globalAlpha *= alpha
-  ctx.translate(x, top - 12 * (1 - alpha))
-  ctx.rotate(-0.015)
-  card(ctx, -length * 0.5, -59, length, 117, 21, '#fffdf5f5', '#344b52', 2.3)
-  // Keep the mileage on a separate ticket stub, even with long dates and place names.
-  const stub = reading ? (wide ? 139 : 154) : 0
-  if (reading) {
-    const edge = length / 2 - stub
-    const center = edge + stub / 2
-    const [value, unit] = reading.split(' ')
-    ctx.save()
-    ctx.strokeStyle = '#abb5ac'
-    ctx.lineWidth = 1.8
-    ctx.setLineDash([5, 6])
-    ctx.beginPath()
-    ctx.moveTo(edge, -42)
-    ctx.lineTo(edge, 42)
-    ctx.stroke()
-    ctx.restore()
-    flourish(ctx, center, -7, (stub - 28) / 210, '#ffdf8c')
-    lettering(ctx, value, center, -13, wide ? 38 : 41, stub - 15, body)
-    lettering(ctx, unit, center, 23, 24, stub - 14, body, '#355b5a')
-  }
-  if (single) {
-    art(ctx, vehicleKey(leg) + '.webp', -length / 2 + 50, -1, 66, -7)
-    lettering(ctx, details, 35, 1, 27, length - 102, body, '#486468')
-  } else {
-    lettering(ctx, legHeading(leg), -stub / 2, -18, 39, length - stub - 29)
-    lettering(ctx, details, -stub / 2, 26, 24, length - stub - 28, body, '#586c71')
-  }
-  ctx.restore()
-}
-
-function noteCard(ctx: Ctx, text: string, w: number, h: number, alpha: number, color = paper) {
+function noteCard(ctx: Ctx, text: string, box: Box, alpha: number) {
   ctx.save()
   ctx.globalAlpha *= alpha
   ctx.font = '700 31px ' + handwriting
-  const width = clamp(ctx.measureText(text).width + 65, 150, w - 66)
-  const y = h - (h > w ? 105 : 59) + 17 * (1 - alpha)
-  card(ctx, (w - width) / 2, y - 32, width, 64, 11, color, ink)
-  lettering(ctx, text, w / 2, y, 31, width - 38)
+  const width = Math.min(box.w, Math.max(132, ctx.measureText(text).width + 65))
+  const y = box.y + 17 * (1 - alpha)
+  card(ctx, box.x - width / 2, y - 32, width, 64, 11, paper, ink)
+  lettering(ctx, text, box.x, y, 31, width - 38)
   ctx.restore()
 }
 
@@ -164,10 +114,17 @@ export function createFilm(p: Project, t = timeline(p)) {
   const wide = w / h > 1.32,
     tall = h > w
   const size = wide ? 312 : tall ? 318 : 258
-  const full = shotLayout(w, h, false)
-  const shots = t.legs.map((leg) => (p.showPhotos && leg.photos.length ? shotLayout(w, h, true) : full))
+  const options = {
+    distance: p.showDistance,
+    position: total ? p.distancePosition : ('off' as const),
+    globe: p.showMiniGlobe,
+  }
+  const full = shotLayout(w, h, false, options)
+  const shots = t.legs.map((leg) => shotLayout(w, h, p.showPhotos && !!leg.photos.length, options, leg.note))
   const routes = t.legs.map((leg, i) => routeMotion(leg, w, h, size, shots[i].limits))
   const pastRoutes = routeHistory(t.legs, routes, p.repeatStyle)
+  const meter = options.position !== 'off' ? distanceMeter(t) : undefined
+  const globe = options.globe ? miniGlobe(p, routes, pastRoutes) : undefined
   const pins = pinLayer(p, t.legs, routes, w, h, size, shots)
   type Backdrop = { key: string; canvas: HTMLCanvasElement; project: ReturnType<typeof paperGlobe> }
   const backdrops: Backdrop[] = []
@@ -184,8 +141,7 @@ export function createFilm(p: Project, t = timeline(p)) {
     r: number,
     cache: boolean,
     seconds: number,
-    completed: number,
-    insetX = full.insetX
+    completed: number
   ) {
     const paint = (c: Ctx) => {
       c.fillStyle = palette.paper
@@ -194,33 +150,10 @@ export function createFilm(p: Project, t = timeline(p)) {
       if (view.zoom < 1.8) sky(c, w, h, seconds)
       const project = paperGlobe(c, view, cx, cy, r, palette)
       pastRoutes(c, project, completed, palette.route)
-      if (wide && view.zoom > 4.5) {
-        const x = insetX,
-          y = 111
-        c.save()
-        c.shadowColor = '#293d4538'
-        c.shadowBlur = 12
-        c.shadowOffsetY = 4
-        c.beginPath()
-        c.arc(x, y, 79, 0, Math.PI * 2)
-        c.fillStyle = paper
-        c.fill()
-        c.shadowColor = 'transparent'
-        const small = paperGlobe(c, { lon: view.lon, lat: view.lat, zoom: 1 }, x, y, 70, palette)
-        pastRoutes(c, small, completed, palette.route, true)
-        c.lineWidth = 2.5
-        c.strokeStyle = '#fffef5'
-        c.beginPath()
-        c.arc(x, y, 7.5, 0, Math.PI * 2)
-        c.fillStyle = palette.route
-        c.fill()
-        c.stroke()
-        c.restore()
-      }
       return project
     }
     if (!cache) return paint(ctx)
-    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width, completed, insetX].join('/')
+    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width, completed].join('/')
     const found = backdrops.find((b) => b.key === key)
     if (found) {
       ctx.drawImage(found.canvas, 0, 0, w, h)
@@ -249,7 +182,6 @@ export function createFilm(p: Project, t = timeline(p)) {
     const pan = manual || state.dissolve || afterFlat ? 1 : transition
     const cx = mix(mix(last.x, shot.x, pan), wide ? w * 0.299 : w * 0.5, end)
     const cy = mix(mix(last.y, shot.y, pan), wide ? h * 0.512 : h * (h < 950 ? 0.287 : 0.322), end)
-    const insetX = mix(last.insetX, shot.insetX, pan)
     const radius = size * view.zoom * (1 - end * (wide ? 0.091 : h < 950 ? 0.33 : 0.204))
     ctx.save()
     ctx.setTransform(ctx.canvas.width / w, 0, 0, ctx.canvas.height / h, 0, 0)
@@ -291,17 +223,7 @@ export function createFilm(p: Project, t = timeline(p)) {
       const opacity = ease(state.u / 0.19)
       if (opacity < 1) {
         const prev = routes.at(-1)!.view
-        drawMap(
-          ctx,
-          prev,
-          last.x,
-          last.y,
-          size * prev.zoom,
-          true,
-          seconds,
-          p.keepRoutes ? t.legs.length : 0,
-          last.insetX
-        )
+        drawMap(ctx, prev, last.x, last.y, size * prev.zoom, true, seconds, p.keepRoutes ? t.legs.length : 0)
       }
       ctx.globalAlpha = opacity
       ctx.drawImage(still, 0, 0, w, h)
@@ -315,7 +237,7 @@ export function createFilm(p: Project, t = timeline(p)) {
     const behind = !afterFlat && !manual && state.dissolve
     const completed = p.keepRoutes && clip && !cover ? clip.index : 0
     const behindProject = behind
-      ? drawMap(ctx, behind, last.x, last.y, size * behind.zoom, true, seconds, completed, last.insetX)
+      ? drawMap(ctx, behind, last.x, last.y, size * behind.zoom, true, seconds, completed)
       : undefined
     if (afterFlat && transition < 1) {
       flatIntro ??= mapPoster(p, 'intro')
@@ -330,8 +252,7 @@ export function createFilm(p: Project, t = timeline(p)) {
       radius,
       !manual && !cover && (transition === 1 || afterFlat || (!!behind && !end)),
       seconds,
-      completed,
-      insetX
+      completed
     )
     ctx.globalAlpha = 1
     if (clip?.leg?.effect === 'night') nightTrain(ctx, w, h, state.u, seconds, fade)
@@ -343,15 +264,7 @@ export function createFilm(p: Project, t = timeline(p)) {
           ? { x: w * 0.735, y: h * 0.51, w: 565, h: 383 }
           : { x: w * 0.5, y: h * (h < 950 ? 0.745 : 0.705), w: h < 950 ? 464 : 560, h: h < 950 ? 313 : 385 }
       )
-    if (wide && view.zoom > 4.5) boxes.push({ x: insetX, y: 111, w: 170, h: 170 })
-    if (shot.album) boxes.push(shot.album)
-    else if (clip?.leg?.note)
-      boxes.push({
-        x: w / 2,
-        y: h - (tall ? 105 : 59),
-        w: Math.min(w - 50, clip.leg.note.length * 32 + 66),
-        h: 70,
-      })
+    if (clip?.leg) boxes.push(...overlayBoxes(shot))
     const headingX = wide ? w * 0.154 : w * 0.5
     const headingY = wide ? h * 0.124 : tall ? h * 0.125 : 70
     const belowTitle = wide ? 68 : 78
@@ -362,11 +275,6 @@ export function createFilm(p: Project, t = timeline(p)) {
         w: wide ? 342 : 550,
         h: 90 + (total ? belowTitle : 0),
       })
-    const top = shot.headingY
-    if (clip?.leg) {
-      const length = headingWidth(clip.leg, p, wide)
-      boxes.push({ x: wide ? length / 2 + 31 : w / 2, y: top, w: length, h: 123 })
-    }
     const page = cover && t.pages[state.pageIndex]
     const pageTime = poster && seconds === 0 ? 0.8 : state.pageTime
     function drawIntro() {
@@ -417,9 +325,12 @@ export function createFilm(p: Project, t = timeline(p)) {
       }
       ctx.restore()
     } else if (clip?.leg) {
-      travelHeading(ctx, clip.leg, p, w, h, top, fade)
+      const reading = meter?.at(clip.index, progress)
+      travelHeading(ctx, clip.leg, p, shot.heading, shot.banner ? undefined : reading)
       if (shot.album) photoAlbum(ctx, clip.leg, shot.album, clip.length, photo, fade)
-      else if (clip.leg.note) noteCard(ctx, clip.leg.note, w, h, ease((progress - 0.19) / 0.26) * fade)
+      else if (shot.note) noteCard(ctx, clip.leg.note, shot.note, ease((progress - 0.19) / 0.26) * fade)
+      if (shot.banner && reading) distanceBanner(ctx, shot.banner, reading)
+      if (shot.globe && globe) globe(ctx, shot.globe, clip.index, progress, transition)
     } else if (type === 'outro') summary(ctx, p, t, w, h, fade)
     texture(ctx, w, h)
     decorate()
