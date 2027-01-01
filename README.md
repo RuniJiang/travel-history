@@ -2,7 +2,7 @@
 
 [Open the editor](https://runi-jiang.com/travel/en) · [中文编辑器](https://runi-jiang.com/travel) · [中文说明](README.zh-CN.md) · [Suggestions](https://github.com/RuniJiang/travel-history/issues)
 
-Make a travel video on a hand-drawn globe. Add dates and destinations, pick how you traveled, and put a photo or two at each stop. The editor runs in your browser. You can try the sample, make your own project and download a movie without a GitHub account.
+Make a travel video on a hand-drawn globe. Add dates and destinations, pick how you traveled, and put up to three photos at each stop. The editor runs in your browser. You can try the sample, make your own project and download a movie without a GitHub account.
 
 [![Sample movie showing a flight from San Francisco to Tokyo and a bullet train to Kyoto](docs/sample-trip.gif)](https://runi-jiang.com/travel/en)
 
@@ -19,6 +19,14 @@ Make a travel video on a hand-drawn globe. Add dates and destinations, pick how 
 2. Click a trip name to edit it. Select **Add photos** and choose up to three images. Use the arrows between thumbnails to reorder them, then **Save changes**. As the route begins, photos appear one by one like prints in a scrapbook. The last one sits on top. They fit within the clip. Previous projects keep all their photos in stacks of up to three. Use **Style → Play photos during trips** to show or hide them.
 3. Scrub the timeline to check the route. Place stickers, add captions and choose a soundtrack from your device. Distances are estimates from the route points or your GPX track. These maps are for storytelling.
 4. Choose **Export video** and download the result. The editor supports landscape, portrait, square and 4∶5 video at 720p or 1080p. MP4 is preferred when supported. Available codecs and recording speed depend on the browser.
+
+### Export a quick recap
+
+In **Export video**, switch between **Full video** and **Quick recap** to compare the previews and running times. Scrub to any trip and switch versions to compare the same moment in that trip. Download one, then switch to the other from the result screen. Both come from the same project. Switching versions, changing the aspect ratio or toggling the closing QR code here affects only this export. The dialog opens on Full video each time.
+
+Quick recap hides photos, notes, uploaded stickers, extra decorations and scene effects. It uses standard dates and travel modes in place of custom captions. Your title, place names, routes, landmark icons, distance settings and soundtrack stay in the video. Check the preview before sharing if any of those identify a private location.
+
+Longer trips get more time, about **0.8–1.8 seconds** per trip at 1×. Home and Check-in get 0.8 seconds each. GPX tracks and turnbacks use their path distance. Already shorter clips stay short. Quick recap follows your year filter, excluded trips and playback speed. It shortens the opening and closing sequences when enabled, keeping extra time to scan an optional QR code.
 
 ### Set the pace
 

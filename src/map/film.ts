@@ -156,8 +156,7 @@ function summary(ctx: Ctx, p: Project, t: Timeline, w: number, h: number, alpha:
   ctx.restore()
 }
 
-export function createFilm(p: Project) {
-  const t = timeline(p)
+export function createFilm(p: Project, t = timeline(p)) {
   const home = homeView(t.legs)
   const total = p.showDistance ? mileage(t.stats.km) : ''
   const { width: w, height: h } = dimensions(p.ratio, 720)

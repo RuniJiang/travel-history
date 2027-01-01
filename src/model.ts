@@ -368,7 +368,7 @@ export function clipFrames(seconds: number, speed: number) {
   return Math.round((seconds / speed) * 30)
 }
 
-export function timeline(p: Project) {
+export function timeline(p: Project, bookends: 'normal' | 'compact' = 'normal') {
   const legs = visibleLegs(p)
   const visits = visitedPlaces(legs)
   const pages = p.intro && p.introStickers && !p.flatMap ? planIntro(visits) : []
@@ -383,10 +383,12 @@ export function timeline(p: Project) {
     p.flatMap && p.introStickers
       ? 2.5 + clamp((visits.length - 8) * 0.12, 0, 2.5)
       : 2.5 + Math.max(0, pages.length - 1) * 1.9
-  if (legs.length && p.intro) add('intro', introLength, -1)
+  const compact = bookends === 'compact'
+  if (legs.length && p.intro) add('intro', compact ? introLength * 0.6 : introLength, -1)
   legs.forEach((leg, i) => add('route', leg.seconds, i, leg))
   // Leave enough still time to scan even when the rest of the film is sped up.
-  if (legs.length && p.outro) add('outro', p.showQR ? Math.max(4.5, 4 * p.speed) : 3.5, legs.length)
+  if (legs.length && p.outro)
+    add('outro', p.showQR ? Math.max(4.5, 4 * p.speed) : compact ? 2 : 3.5, legs.length)
   return { clips, legs, visits, pages, duration, stats: stats(legs, visits) }
 }
 export type Timeline = ReturnType<typeof timeline>

@@ -770,7 +770,7 @@ export default function App({ initial }: { initial: Project }) {
           />
         )}
         {dialog?.kind === 'timing' && <TimingDialog {...{ p, t, patch, close, notify }} />}
-        {dialog?.kind === 'export' && <ExportDialog {...{ film, p, close, patch }} />}
+        {dialog?.kind === 'export' && <ExportDialog {...{ film, p, close }} />}
         {dialog?.kind === 'image' && <ImageDialog {...{ film, p, close }} />}
         {dialog?.kind === 'library' && (
           <LibraryDialog current={p.id} close={close} open={load} demo={() => load(demo())} />

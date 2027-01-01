@@ -10,15 +10,17 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { artFor, stickerName } from '../assets'
 import { displayPlace } from '../geo'
 import { getLanguage, tr } from '../i18n'
 import { deleteProject, getProject, listProjects, safeName, type ProjectInfo } from '../library'
-import { clock, dimensions, displayTitle, mileage, type Project } from '../model'
+import { dimensions, displayTitle, mileage, timeline, type Project } from '../model'
 import { soundtrack } from '../media'
 import { encodeVideo, preferredVideoFormat } from '../video/encode'
-import type { Film } from '../map/film'
+import { createFilm, type Film } from '../map/film'
+import { comparisonTime, exportClock, quickCut } from '../video/quick'
+import { EditionPicker, ExportPreview } from './ExportPreview'
 import type { MapHit } from '../map/routes'
 import { Dialog, RatioPicker } from './Common'
 import { QRPicker } from './MapOptions'
@@ -28,24 +30,43 @@ interface ExportProps {
   film: Film
   p: Project
   close: () => void
-  patch: (update: Partial<Project>) => void
 }
 type Result = { url: string; name: string; size: string }
-export function ExportDialog({ film, p, close, patch }: ExportProps) {
+export function ExportDialog({ film: original, p, close }: ExportProps) {
+  const [quick, setQuick] = useState(false)
+  const [ratio, setRatio] = useState(p.ratio)
+  const [showQR, setQR] = useState(p.showQR)
+  const options = useMemo(
+    () => (ratio === p.ratio && showQR === p.showQR ? p : { ...p, ratio, showQR }),
+    [p, ratio, showQR]
+  )
+  const full = useMemo(() => (options === p ? original.timeline : timeline(options)), [p, options, original])
+  const recap = useMemo(() => quickCut(options), [options])
+  // Only construct the map, paths and frame cache for the chosen version.
+  const film = useMemo(
+    () =>
+      quick ? createFilm(recap.project, recap.timeline) : options === p ? original : createFilm(options, full),
+    [quick, recap, p, options, full, original]
+  )
   const [quality, setQuality] = useState(1080)
   const [format, setFormat] = useState<string>()
   const [progress, update] = useState<number>()
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const signal = useRef<AbortController>(null)
-  const preview = useRef<HTMLCanvasElement>(null)
   const [closing, setClosing] = useState(false)
   const [abort, setAbort] = useState(false)
-  const { width, height } = dimensions(p.ratio, quality)
+  const { width, height } = dimensions(ratio, quality)
   const withAudio = !!p.audio?.volume
   const { duration } = film.timeline
   const busy = progress !== undefined
-  const language = getLanguage()
+  const cue = closing && p.outro ? duration : comparisonTime(full, film.timeline, p.showPhotos)
+  function choose(next: boolean) {
+    setClosing(false)
+    setError('')
+    setResult(undefined)
+    setQuick(next)
+  }
   useEffect(() => {
     let ok = true
     setFormat(undefined)
@@ -61,10 +82,6 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
       ok = false
     }
   }, [width, height, withAudio])
-  useEffect(() => {
-    const ctx = preview.current?.getContext('2d')
-    if (ctx) film.draw(ctx, closing && p.outro ? duration : 0, undefined, undefined, true)
-  }, [film, result, language, closing, p.outro, duration])
   useEffect(
     () => () => {
       if (result) URL.revokeObjectURL(result.url)
@@ -105,7 +122,9 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
         signal: controller.signal,
         audio,
       })
-      const name = safeName(displayTitle(p.title, p.customTitle)) + '-' + width + 'x' + height + '.' + extension
+      const suffix = quick ? tr('-简洁版', '-quick') : ''
+      const name =
+        safeName(displayTitle(p.title, p.customTitle)) + suffix + '-' + width + 'x' + height + '.' + extension
       setResult({ name, url: URL.createObjectURL(blob), size: (blob.size / 1048576).toFixed(1) + ' MB' })
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -135,7 +154,7 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
             : tr('导出视频', 'Export video')
       }
       close={close}
-      size="export-dialog"
+      size={'export-dialog' + (!busy && !result ? ' export-settings' : '')}
       sticky={busy}
       footer={
         result ? (
@@ -178,18 +197,23 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
           <video controls playsInline src={result.url} aria-label={tr('成片预览', 'Exported video preview')} />
           <div className="result-name">
             <Check />
-            {result.name} · {result.size}
+            {result.name} · {exportClock(duration)} · {result.size}
           </div>
+          <button className="other-edition" onClick={() => choose(!quick)}>
+            {quick ? tr('切换至完整版', 'Switch to full video') : tr('切换至简洁版', 'Switch to quick recap')}
+            <ChevronRight />
+          </button>
         </div>
       ) : (
-        <>
-          <div className="export-preview">
-            <canvas
-              ref={preview}
-              width={film.w}
-              height={film.h}
-              aria-label={closing ? tr('片尾预览', 'Recap preview') : tr('封面预览', 'Cover preview')}
-            />
+        <div className="video-sheet">
+          <div className="video-sheet-main">
+            <ExportPreview film={film} audio={p.audio} cue={cue} busy={busy} notify={setError} />
+            {!busy && (
+              <p className="file-info">
+                {width} × {height} · 30 fps · {withAudio ? tr('含音频', 'With audio') : tr('无声', 'Silent')} ·{' '}
+                {type || tr('检测格式', 'Checking format…')}
+              </p>
+            )}
           </div>
           {busy ? (
             <>
@@ -207,9 +231,15 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
               </p>
             </>
           ) : (
-            <>
+            <div className="video-sheet-settings">
+              <EditionPicker
+                quick={quick}
+                change={choose}
+                fullDuration={full.duration}
+                quickDuration={recap.timeline.duration}
+              />
               <h3>{tr('画面比例', 'Aspect ratio')}</h3>
-              <RatioPicker value={p.ratio} onChange={(ratio) => patch({ ratio })} />
+              <RatioPicker value={ratio} onChange={setRatio} />
               <h3>{tr('清晰度', 'Resolution')}</h3>
               <div className="choices">
                 {[720, 1080].map((size) => (
@@ -220,17 +250,15 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
               </div>
               {p.outro && (
                 <QRPicker
-                  value={p.showQR}
-                  onChange={(showQR) => {
+                  value={showQR}
+                  onChange={(enabled) => {
                     setClosing(true)
-                    patch({ showQR })
+                    setQR(enabled)
                   }}
                 />
               )}
-              <p className="file-info">
-                {width} × {height} · 30 fps · {clock(duration)} ·{' '}
-                {withAudio ? tr('含音频', 'With audio') : tr('无声', 'Silent')} ·{' '}
-                {type || tr('检测格式', 'Checking format…')}
+              <p className="export-hint">
+                {tr('仅用于本次导出，原项目不变。', 'These settings apply only to this export.')}
               </p>
               {format === 'webm' && (
                 <p className="muted fine">
@@ -258,9 +286,9 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
                   {error}
                 </p>
               )}
-            </>
+            </div>
           )}
-        </>
+        </div>
       )}
     </Dialog>
   )
@@ -491,6 +519,12 @@ export function About({ close }: { close: () => void }) {
           {tr(
             '新增行程默认每段 2 秒。在「行程 → 时长」可一键统一时长。点行程名称可单独调整某一段，下次批量修改时勾选「保留单独设置的时长」即可跳过这些片段。',
             'New trips default to 2 seconds. Use “Trips → Timing” to set all durations. Click a trip name to adjust that clip. Choose “Keep custom durations” to preserve those changes next time.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '在「导出视频」选「简洁版」，就能隐藏照片、备注和装饰，按距离快速回顾路线。片名、地名和配乐会保留。下载后可切回「完整版」，原项目的内容和时长都不变。',
+            'In “Export video”, choose “Quick recap” to hide photos, notes and decorations and set the pace by distance. Titles, place names and audio stay in the video. After downloading, switch back to “Full video”. Your original edits and timing are preserved.'
           )}
         </p>
         <p>

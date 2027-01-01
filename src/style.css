@@ -2423,6 +2423,19 @@ details summary::-webkit-details-marker {
 .export-dialog {
   width: min(506px, calc(100% - 32px));
 }
+.export-dialog.export-settings {
+  width: min(940px, calc(100% - 32px));
+}
+.export-settings .video-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(287px, 35%);
+  align-items: center;
+  gap: 26px;
+}
+.video-sheet-main,
+.video-sheet-settings {
+  min-width: 0;
+}
 .export-preview {
   width: 100%;
   height: clamp(124px, 24vh, 246px);
@@ -2439,6 +2452,50 @@ details summary::-webkit-details-marker {
   max-height: 100%;
   object-fit: contain;
 }
+.export-settings .export-preview {
+  height: clamp(258px, 43dvh, 389px);
+  border: 1px solid var(--edge);
+  margin-bottom: 10px;
+  background-color: #f3f2e9;
+  background-image: radial-gradient(#aaa58647 0.9px, transparent 1px);
+  background-size: 12px 12px;
+}
+.export-player {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.export-player .icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: white;
+  flex: none;
+}
+.export-player .icon:hover {
+  background: #185760;
+}
+.export-player svg {
+  width: 15px;
+  height: 15px;
+}
+.export-player input {
+  flex: 1;
+  min-width: 0;
+  height: 25px;
+}
+.export-player b {
+  color: var(--ink);
+}
+.export-player span {
+  white-space: nowrap;
+  min-width: 107px;
+  text-align: right;
+}
 .export-dialog h3 {
   font-size: 14px;
 }
@@ -2446,22 +2503,78 @@ details summary::-webkit-details-marker {
   margin: 8px 0 15px;
 }
 .export-dialog .ratios button {
-  min-height: 69px;
+  min-height: 45px;
   flex-direction: row;
   gap: 5px;
 }
 .export-dialog .ratios i {
-  margin-bottom: 0;
-  margin-right: 2px;
+  display: none;
 }
 .export-dialog .ratios small {
   display: none;
+}
+.export-dialog .video-editions {
+  margin-bottom: 8px;
+}
+.video-editions button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 3px;
+  font-weight: 800;
+}
+.video-editions button span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.video-editions button svg,
+.other-edition svg {
+  width: 16px;
+  height: 16px;
+}
+.video-editions small {
+  font-size: 14px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.edition-note,
+.export-hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #586c6e;
+}
+.edition-note {
+  min-height: 3em;
+  margin-bottom: 16px;
+}
+.export-hint {
+  border-top: 1px dashed var(--edge);
+  padding-top: 11px;
+}
+.video-sheet-settings .qr-choice {
+  border-top: 1px dashed var(--edge);
+  margin-top: 0;
+}
+.video-sheet-settings .qr-choice .toggle {
+  min-height: 44px;
+}
+.other-edition {
+  display: flex;
+  width: fit-content;
+  margin: 13px auto 0;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 3px;
+  color: var(--blue);
+}
+.other-edition:hover {
+  text-decoration: underline;
 }
 .export-dialog .file-info {
   font-size: 13px;
   color: #627476;
   text-align: center;
-  margin-top: 15px;
+  margin-top: 10px;
   word-spacing: 3px;
 }
 .export-ready video {
@@ -3453,15 +3566,54 @@ progress::-webkit-progress-value {
     font-size: 14px;
   }
   .export-dialog .ratios button {
-    min-height: 56px;
+    min-height: 40px;
     font-size: 12px;
   }
-  .export-dialog .ratios i {
-    display: none;
+  .export-dialog.export-settings {
+    width: calc(100% - 16px);
+  }
+  .export-settings .video-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .export-settings .export-preview {
+    height: clamp(128px, 23dvh, 268px);
+    margin-bottom: 6px;
+  }
+  .export-dialog .choices {
+    margin-block: 6px 11px;
+  }
+  .export-dialog .video-editions {
+    margin-bottom: 6px;
+  }
+  .video-editions button {
+    padding: 7px 2px;
+    gap: 1px;
+    font-size: 13px;
+  }
+  .video-editions small {
+    font-size: 13px;
+  }
+  .edition-note,
+  .export-hint {
+    font-size: 12px;
+  }
+  .edition-note {
+    margin-bottom: 10px;
+  }
+  .export-player {
+    gap: 8px;
+  }
+  .export-player .icon {
+    width: 30px;
+    height: 30px;
   }
   .export-dialog .file-info {
     font-size: 11px;
     word-spacing: 0;
+    margin-top: 4px;
   }
 }
 @media (max-width: 375px) {
