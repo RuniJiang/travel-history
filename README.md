@@ -4,7 +4,14 @@
 
 Make a travel video on a hand-drawn globe. Add dates and destinations, pick how you traveled, and put a photo or two at each stop. The editor runs in your browser. You can try the sample, make your own project and download a movie without a GitHub account.
 
+[![Sample movie showing a flight from San Francisco to Tokyo and a bullet train to Kyoto](docs/sample-trip.gif)](https://runi-jiang.com/travel/en)
+
+<details>
+<summary>View the editor and timeline</summary>
+
 [![Travel History with the sample itinerary, an animated flight from San Francisco to Tokyo, and a timeline](docs/editor.png)](https://runi-jiang.com/travel/en)
+
+</details>
 
 ## Make a movie
 
