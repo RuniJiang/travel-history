@@ -1,8 +1,10 @@
-import { coords, isStationary, type Leg } from '../model'
+import type { Leg, RepeatStyle } from '../model'
 import type { Ctx } from './ink'
 import { screenPath, type Motion, type Projector } from './motion'
+import type { Box } from './placement'
+import { drawBadges, placeBadges, repeatPlan } from './repeats'
 
-type RoutePath = ReturnType<typeof screenPath>
+type RoutePath = ((t: number) => number[] | null) & { seamWidth?: number }
 
 // A flight seen from the next walk's street-level zoom can project hundreds of
 // millions of pixels offscreen. Trim each segment before the browser dashes it.
@@ -40,6 +42,7 @@ export function trail(
   if (amount <= 0) return
   const mini = style === 'inset'
   const resolution = simplified || mini ? 46 : route.samples
+  const seam = path.seamWidth ?? Infinity
   const m = ctx.getTransform()
   const w = ctx.canvas.width / m.a,
     h = ctx.canvas.height / m.d
@@ -50,7 +53,12 @@ export function trail(
   for (let j = 1; j <= Math.ceil(resolution * amount); j++) {
     const t = Math.min(j / resolution, amount)
     const b = path(t)
-    if (a && b && !route.breaks.some((gap) => gap >= (j - 1) / resolution && gap < t)) {
+    if (
+      a &&
+      b &&
+      Math.abs(a[0] - b[0]) <= seam &&
+      !route.breaks.some((gap) => gap >= (j - 1) / resolution && gap < t)
+    ) {
       const segment = clipSegment(a, b, w, h)
       if (segment) {
         const [start, end] = segment
@@ -76,19 +84,21 @@ export function trail(
   ctx.restore()
 }
 
-// Reproject only the routes already reached by the playhead. Repeated trips
-// along the same arc need one stroke. Recorded tracks keep their own geometry.
-export function routeHistory(legs: Leg[], routes: Motion[]) {
-  const seen = new Set<string>()
-  const paths = legs.flatMap((leg, index) => {
-    if (isStationary(leg.mode)) return []
-    const flight = leg.mode === 'plane' || leg.mode === 'ufo'
-    if (!leg.track) {
-      const key = [coords(leg.from).join(','), coords(leg.to).join(',')].sort().join('/') + flight
-      if (seen.has(key)) return []
-      seen.add(key)
-    }
-    const motion = routes[index]
+// Reproject only the routes already reached by the playhead. Keep the active
+// path and the completed strokes on exactly the same lane at every zoom.
+export function routeHistory(legs: Leg[], routes: Motion[], style: RepeatStyle = 'single') {
+  const plan = repeatPlan(legs, style)
+  // Reuse the first interpolator in both directions. Independent spherical
+  // interpolations can choose opposite sides of a seam at the same pixel.
+  const aligned = plan.rows.map(({ source }, index) => {
+    const motion = routes[source]
+    const a = legs[source].from,
+      b = legs[index].from
+    return a.lon === b.lon && a.lat === b.lat ? motion : { ...motion, path: (t: number) => motion.path(1 - t) }
+  })
+  const paths = plan.rows.flatMap(({ draw, flight, lane }, index) => {
+    if (!draw) return []
+    const motion = aligned[index]
     // Only the camera changes between frames. Reuse geographic samples at
     // both full and inset resolutions, without storing projected positions.
     const points = new Map<number, ReturnType<Motion['path']>>()
@@ -103,14 +113,39 @@ export function routeHistory(legs: Leg[], routes: Motion[]) {
         return point
       },
     }
-    return [{ index, cached, flight, simplified: leg.track?.illustrated }]
+    return [{ index, cached, flight, lane, simplified: legs[index].track?.illustrated }]
   })
 
-  return (ctx: Ctx, project: Projector, count: number, color: string, inset = false) => {
-    for (const { index, cached, flight, simplified } of paths) {
+  function history(ctx: Ctx, project: Projector, count: number, color: string, inset = false) {
+    for (const { index, cached, flight, lane, simplified } of paths) {
       if (index >= count) break
-      const path = screenPath(cached, project, flight)
+      const path = screenPath(cached, project, flight, lane)
       trail(ctx, path, 1, color, false, cached, simplified, inset ? 'inset' : 'past')
     }
   }
+
+  function path(index: number, project: Projector) {
+    const { flight, lane } = plan.rows[index]
+    return screenPath(aligned[index], project, flight, lane)
+  }
+
+  function tags(ctx: Ctx, project: Projector, completed: number, boxes: Box[], activeIndex?: number) {
+    return placeBadges(ctx, plan, (i) => path(i, project), completed, boxes, activeIndex)
+  }
+
+  function badges(
+    ctx: Ctx,
+    project: Projector,
+    completed: number,
+    color: string,
+    boxes: Box[],
+    activeIndex?: number
+  ) {
+    drawBadges(ctx, tags(ctx, project, completed, boxes, activeIndex), color)
+  }
+
+  const repeated = (index: number) => plan.rows[index]?.repeated ?? false
+  return Object.assign(history, { path, badges, tags, repeated, repeatPreview: plan.repeatPreview })
 }
+
+export type RouteHistory = ReturnType<typeof routeHistory>

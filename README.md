@@ -24,7 +24,7 @@ Make a travel video on a hand-drawn globe. Add dates and destinations, pick how 
 
 Add **Home** as your first entry. A city or neighborhood is enough. Choose **Save & add next** to start a route there. When you move, add another Home. You can give each one its own photos, caption, dates and sticker. Home and Check-in add no distance. To show the move itself, add a Route between the two places.
 
-Under **Style**, **Keep past routes** leaves completed paths on the globe as you travel. Under **Opening panorama**, **Pop up visited places** shows the places included in your video, once each in order of first appearance. Crowded or far-apart stops appear in groups. Both switches start on. Use **Play from start** to preview the result.
+Under **Style**, **Keep past routes** leaves completed paths on the globe as you travel. Under **Opening panorama**, **Pop up visited places** shows each stop once in order of first appearance. Both switches start on. Use **Play from start** to preview the result.
 
 For several trips, choose **Paste trips** and try these lines. Check the matches before saving.
 
@@ -35,6 +35,13 @@ Sep 8 Tokyo to Kyoto by bullet train
 Sep 9 Kyoto to Nara by bike
 Sep 10 Hike from Nara to Nara Park
 ```
+
+### Choose a map and show return trips
+
+- In **Style → Overview map**, choose **Globe** for a rotating introduction with groups of nearby places or **Flat map** for one world view. The flat map places the seam where it cuts the fewest routes. This choice applies to the intro and closing recap. The camera still follows you during trips.
+- In **Style → Repeat routes**, **Count** adds a tag after the second trip between the same points. One round trip shows ×2. **Arcs** draws up to four lines, then adds the total. **Single** keeps one line. Air and surface trips are grouped separately. GPX tracks and mid-flight turnbacks retain their own paths. Shared stops keep their stickers between clips. All trips still count towards distance.
+- **Export image** creates a PNG from the included trips without rendering a movie. Adjust the map, aspect ratio, repeat style and QR code independently. If a stop would sit near the globe’s edge or on its far side, the image starts in flat view. Very crowded areas may show dots in place of labels. A 16:9 image is 3840 × 2160 when memory allows.
+- **Closing QR code** is off by default. Enable it in **Style** or **Export video** when the closing recap is on. The code links to the public editor in the current language and includes no itinerary or project identifier.
 
 ## Saving and sharing
 
@@ -76,6 +83,8 @@ Copy `.env.example` to `.env.local` before building to customize the links. Thes
 | `VITE_EDITOR_URL` | Base URL for the hosted editor. The English link adds `/en`. |
 | `VITE_FEEDBACK_REPO` | GitHub repository in `owner/name` format. Set to an empty string to disable public issues. |
 | `VITE_FEEDBACK_EMAIL` | Optional public contact address for private messages. Empty by default. |
+
+The optional QR images are stored locally and point to `runi-jiang.com/travel` and `runi-jiang.com/travel/en`. For a different destination, update `editorLink` in `src/map/qr.ts`, run `node --import tsx scripts/qr.mjs` with npm’s bundled qrcode-terminal, replace both grids and verify the scanned URLs before updating the QR fixtures. Longer URLs may require a larger QR version.
 
 To serve both languages at dedicated URLs, run `node scripts/site.mjs` after `npm run build`. Serve `dist/travel/index.html` at the base URL and `dist/travel/en/index.html` at its English URL. Place a 1280 × 720 `cover.jpg` alongside each file for social previews. Only deploy the generic build. Keep exported projects, media and backups outside the web root.
 

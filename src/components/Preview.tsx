@@ -84,12 +84,13 @@ export function Preview({
   const { w, h, timeline: t } = film
   const language = getLanguage()
   const active = clipAt(t, time)
+  const fixed = (active?.kind === 'intro' && p.flatMap) || (active?.kind === 'outro' && (p.flatMap || p.showQR))
   const things = sceneArt(p.decorations, active, time)
   const current = dragged || things.find((d) => d.id === selected)
 
   useEffect(() => {
     setManual(undefined)
-  }, [reset, film.home.lon, film.home.lat])
+  }, [reset, film.home.lon, film.home.lat, fixed])
   useLayoutEffect(() => {
     const c = ref.current!
     const ctx = c.getContext('2d', { alpha: false })
@@ -132,7 +133,7 @@ export function Preview({
         x: clamp(d.item.x + dx / w, margin / w, 1 - margin / w),
         y: clamp(d.item.y + dy / h, margin / h, 1 - margin / h),
       })
-    } else {
+    } else if (!fixed) {
       const speed = 0.21 / d.view.zoom
       setManual({
         ...d.view,
@@ -166,13 +167,14 @@ export function Preview({
         active?.kind === 'intro' &&
         !expand &&
         y < (w / h > 1.32 ? 158 : h * 0.2) &&
-        Math.abs(x - (w / h > 1.32 ? w * 0.154 : w * 0.5)) < 190
+        Math.abs(x - (w / h > 1.32 && !p.flatMap ? w * 0.154 : w * 0.5)) < (p.flatMap ? 284 : 190)
       )
         rename()
       else if (t.duration) void player.play()
     }
   }
   const zoom = (by: number) => {
+    if (fixed) return
     player.pause()
     const v = manual ?? frame.current?.view ?? film.home
     setManual({ ...v, zoom: clamp(v.zoom * by, 0.66, 1500000) })
@@ -208,7 +210,12 @@ export function Preview({
             ref={ref}
             width={w * 1.5}
             height={h * 1.5}
-            aria-label={tr('旅行地球，拖动旋转，点击预览', 'Travel globe. Drag to rotate or click to preview.')}
+            className={fixed ? 'fixed-map' : undefined}
+            aria-label={
+              fixed
+                ? tr('旅行全景地图，点击预览', 'Travel overview. Click to preview.')
+                : tr('旅行地球，拖动旋转，点击预览', 'Travel globe. Drag to rotate or click to preview.')
+            }
             tabIndex={0}
             onPointerDown={onDown}
             onPointerMove={onMove}
@@ -239,7 +246,7 @@ export function Preview({
             />
           )}
           {!ready && <span className="preparing">{tr('正在铺开地图…', 'Loading map…')}</span>}
-          {!playing && (
+          {!playing && !fixed && (
             <div className="map-zoom">
               <button aria-label={zoomIn} title={zoomIn} onClick={() => zoom(1.24)}>
                 <ZoomIn />
@@ -249,7 +256,7 @@ export function Preview({
               </button>
             </div>
           )}
-          {manual && (
+          {manual && !fixed && (
             <button className="reset-camera" onClick={() => setManual(undefined)}>
               <RotateCcw />
               {tr('返回视频视角', 'Reset view')}

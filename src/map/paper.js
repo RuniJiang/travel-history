@@ -100,6 +100,58 @@ function makeWaves(longitudeOffset) {
 
 const waves = makeWaves(0)
 
+// The label planner and the painter share the same warped projection. Compute
+// stable endpoint poses without rendering a second map or relying on a prior frame.
+export function paperView(camera, centerX, centerY, radius) {
+  const globe = geoOrthographic().translate([0, 0]).scale(1).precision(0.0018)
+  // Lift the orthographic point back onto the visible hemisphere. Its radius
+  // depends on its position on the earth, so the profile turns with the coast.
+  const sinLon = Math.sin(camera.lon * rad)
+  const cosLon = Math.cos(camera.lon * rad)
+  const sinLat = Math.sin(camera.lat * rad)
+  const cosLat = Math.cos(camera.lat * rad)
+  globe.rotate([-camera.lon, -camera.lat])
+  // Geographic axes of the approved paper relief, independent of the opening camera.
+  const shapeSinLon = Math.sin(112 * rad),
+    shapeCosLon = Math.cos(112 * rad)
+  const shapeSinLat = Math.sin(35 * rad),
+    shapeCosLat = Math.cos(35 * rad)
+  function paperPoint(x, y) {
+    const depth = Math.sqrt(Math.max(0, 1 - x * x - y * y))
+    const meridian = depth * cosLat + y * sinLat
+    const east = meridian * cosLon - x * sinLon
+    const north = depth * sinLat - y * cosLat
+    const across = meridian * sinLon + x * cosLon
+    // Shape in geographic coordinates so the ink and the rim turn together.
+    const along = east * shapeCosLon + across * shapeSinLon
+    const side = across * shapeCosLon - east * shapeSinLon
+    const up = north * shapeCosLat - along * shapeSinLat
+    const front = along * shapeCosLat + north * shapeSinLat
+    // Equal weight on all axes keeps the broad, gently flattened arcs balanced.
+    // The asymmetric stroke reverses across the centre, preserving the diameter.
+    const shoulders = (defaults.shoulders / 100) * (0.6 - side ** 4 - up ** 4 - front ** 4)
+    const heightAdjustment = (defaults.heightRatio / 100 - 1) * up * up
+    const relief =
+      1 +
+      heightAdjustment +
+      shoulders +
+      (defaults.asymmetry / 100) * side * (3 * up * up - side * side) +
+      (defaults.ripple / 100) * Math.sin(5 * north + 2 * east) * Math.cos(3 * across)
+    return [centerX + radius * x * relief, centerY + radius * y * relief]
+  }
+  function project(location) {
+    const [lon, lat] = location
+    const depth =
+      sinLat * Math.sin(lat * rad) + cosLat * Math.cos(lat * rad) * Math.cos((lon - camera.lon) * rad)
+    if (depth <= 0) return null
+    const [x, y] = paperPoint(...globe(location))
+    const t = Math.min(1, depth / 0.16)
+    return [x, y, t * t * (3 - 2 * t)]
+  }
+
+  return { globe, sinLon, cosLon, sinLat, cosLat, paperPoint, project }
+}
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{lon:number,lat:number,zoom:number}} camera
@@ -120,38 +172,12 @@ export function paperGlobe(ctx, camera, centerX, centerY, radius, palette) {
     coastInk: palette.coast,
     coastBaseInk: palette.coast,
   }
-  const globe = geoOrthographic().translate([0, 0]).scale(1).precision(0.0018)
-  // Lift the orthographic point back onto the visible hemisphere. Its radius
-  // depends on its position on the earth, so the profile turns with the coast.
-  let sinLon, cosLon, sinLat, cosLat
-  // Geographic axes of the approved paper relief, independent of the opening camera.
-  const shapeSinLon = Math.sin(112 * rad),
-    shapeCosLon = Math.cos(112 * rad)
-  const shapeSinLat = Math.sin(35 * rad),
-    shapeCosLat = Math.cos(35 * rad)
-  function paperPoint(x, y) {
-    const depth = Math.sqrt(Math.max(0, 1 - x * x - y * y))
-    const meridian = depth * cosLat + y * sinLat
-    const east = meridian * cosLon - x * sinLon
-    const north = depth * sinLat - y * cosLat
-    const across = meridian * sinLon + x * cosLon
-    // Shape in geographic coordinates so the ink and the rim turn together.
-    const along = east * shapeCosLon + across * shapeSinLon
-    const side = across * shapeCosLon - east * shapeSinLon
-    const up = north * shapeCosLat - along * shapeSinLat
-    const front = along * shapeCosLat + north * shapeSinLat
-    // Equal weight on all axes keeps the broad, gently flattened arcs balanced.
-    // The asymmetric stroke reverses across the centre, preserving the diameter.
-    const shoulders = (style.shoulders / 100) * (0.6 - side ** 4 - up ** 4 - front ** 4)
-    const heightAdjustment = (style.heightRatio / 100 - 1) * up * up
-    const relief =
-      1 +
-      heightAdjustment +
-      shoulders +
-      (style.asymmetry / 100) * side * (3 * up * up - side * side) +
-      (style.ripple / 100) * Math.sin(5 * north + 2 * east) * Math.cos(3 * across)
-    return [centerX + radius * x * relief, centerY + radius * y * relief]
-  }
+  const { globe, sinLon, cosLon, sinLat, cosLat, paperPoint, project } = paperView(
+    camera,
+    centerX,
+    centerY,
+    radius
+  )
   const warp = geoTransform({
     point(x, y) {
       this.stream.point(...paperPoint(x, y))
@@ -263,25 +289,6 @@ export function paperGlobe(ctx, camera, centerX, centerY, radius, palette) {
     }
   }
 
-  function syncProjection() {
-    sinLon = Math.sin(view.longitude * rad)
-    cosLon = Math.cos(view.longitude * rad)
-    sinLat = Math.sin(view.latitude * rad)
-    cosLat = Math.cos(view.latitude * rad)
-    globe.rotate([-view.longitude, -view.latitude])
-  }
-
-  function project(location) {
-    const [lon, lat] = location
-    const depth =
-      sinLat * Math.sin(lat * rad) + cosLat * Math.cos(lat * rad) * Math.cos((lon - view.longitude) * rad)
-    if (depth <= 0) return null
-    const [x, y] = paperPoint(...globe(location))
-    const t = Math.min(1, depth / 0.16)
-    return [x, y, t * t * (3 - 2 * t)]
-  }
-
-  syncProjection()
   if (camera.zoom > 4.5) {
     const m = ctx.getTransform()
     const w = ctx.canvas.width / m.a,

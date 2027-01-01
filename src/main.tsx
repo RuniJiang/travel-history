@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { initialProject } from './library'
 import './style.css'
+import './map-options.css'
 
 initializeLanguage()
 const root = createRoot(document.getElementById('root')!)

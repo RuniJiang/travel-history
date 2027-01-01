@@ -14,7 +14,7 @@ export interface View {
   lat: number
   zoom: number
 }
-export type Projector = (p: number[]) => number[] | null
+export type Projector = ((p: number[]) => number[] | null) & { seamWidth?: number }
 export type Path = (t: number) => Point
 export interface Motion {
   view: View
@@ -133,6 +133,8 @@ export function sceneMotion(
   let view = { ...home }
   let progress = 0,
     fade = 1,
+    enter = 1,
+    leave = 1,
     transition = 1,
     album = 0,
     photo = -1
@@ -159,9 +161,9 @@ export function sceneMotion(
     } else view = cameraMove(previous, target, transition)
     photo = factor > 1 && move > 0.9 ? ((move - 0.9) * clip.leg.seconds) / 1.8 : -1
     if (factor > 1 && isStationary(clip.leg.mode)) album = ease(((move - 0.9) * clip.leg.seconds + 0.25) / 0.42)
-    fade =
-      (first ? 1 : ease(move / (change * 0.87))) *
-      (clip === timeline.clips.at(-1) ? 1 : ease(((1 - u) * factor) / 0.088))
+    leave = clip === timeline.clips.at(-1) ? 1 : ease(((1 - u) * factor) / 0.088)
+    fade = (first ? 1 : ease(move / (change * 0.87))) * leave
+    enter = first ? 1 : ease((transition - 0.74) / 0.26)
   } else if (type === 'intro' && timeline.pages.length) {
     const position = u * timeline.pages.length
     pageIndex = Math.min(timeline.pages.length - 1, Math.floor(position))
@@ -185,21 +187,98 @@ export function sceneMotion(
     } else view = cameraMove(prev, home, transition)
     fade = ease((u - 0.1) / 0.25)
   }
-  return { view, progress, transition, type, u, fade, photo, album, dissolve, pageTime, pageIndex }
+  return {
+    view,
+    progress,
+    transition,
+    type,
+    u,
+    fade,
+    enter,
+    leave,
+    photo,
+    album,
+    dissolve,
+    pageTime,
+    pageIndex,
+  }
 }
 
-export function screenPath(route: Motion, project: Projector, flight: boolean) {
-  const start = project(route.path(0)),
-    end = project(route.path(1))
-  const dx = start && end ? end[0] - start[0] : 0
+export function screenPath(route: Motion, project: Projector, flight: boolean, lane = 0) {
+  const from = route.path(0),
+    to = route.path(1)
+  let start = project(from),
+    end = project(to)
+  let lo = 0,
+    hi = 1
+  // If one endpoint turns behind the globe, the visible part still needs a
+  // normal and a span. Taper the fan at the rim instead of collapsing all
+  // its lanes into one stroke. Tracks always follow their recorded points.
+  if (!route.track && !!start !== !!end) {
+    const departing = !!start
+    let a = 0,
+      b = 1
+    for (let i = 0; i < 9; i++) {
+      const t = (a + b) / 2
+      const point = project(route.path(t))
+      if (!!point === departing) a = t
+      else b = t
+      if (point && departing) {
+        end = point
+        hi = t
+      } else if (point) {
+        start = point
+        lo = t
+      }
+    }
+  }
+  let dx = start && end ? end[0] - start[0] : 0
   const dy = start && end ? end[1] - start[1] : 0
+  const seamWidth = project.seamWidth ?? Infinity
+  // A short crossing of the map edge can have endpoints a world apart.
+  // Estimate its screen span from the uninterrupted parts of the arc.
+  if (!route.track && start && end && Math.abs(dx) > seamWidth) {
+    let previous = start,
+      steps = 0,
+      sum = 0
+    for (let i = 1; i <= 8; i++) {
+      const p = i === 8 ? end : project(route.path(i / 8))
+      if (!p) break
+      const delta = p[0] - previous[0]
+      if (Math.abs(delta) <= seamWidth) {
+        sum += delta
+        steps++
+      }
+      previous = p
+    }
+    if (steps) dx = (sum * 8) / steps
+  }
   const span = Math.hypot(dx, dy)
-  const vertical = Math.abs(dy) > Math.abs(dx)
-  const height = route.track ? 0 : Math.min(flight ? 75 : 32, span * (flight ? 0.18 : 0.074))
-  return (t: number) => {
+  // Pick the sign in geographic space. Returning along an arc, or rotating
+  // the globe past a diagonal, must not flip the fan to the other side.
+  let east = to[0] - from[0]
+  if (Math.abs(east) > 180) east -= Math.sign(east) * 360
+  east *= Math.cos(((from[1] + to[1]) * Math.PI) / 360)
+  const north = to[1] - from[1]
+  // Keep the first arcs in place. If both kinds of transport connect a
+  // pair of stops, their additional lanes grow away from each other.
+  const side = (Math.sign(Math.abs(east) >= Math.abs(north) ? east : -north) || 1) * (flight ? 1 : -1)
+  const nx = span ? (side * dy) / span : 0,
+    ny = span ? (-side * dx) / span : -1
+  const height = flight ? Math.min(75, span * 0.18) : -Math.min(32, span * 0.074)
+  const spacing = Math.min(18, Math.sqrt(span) * 1.3, span * 0.17)
+  const lift = route.track ? 0 : height + lane * spacing
+  const rimStart = lo ? 1 : 1 - (start?.[2] ?? 1),
+    rimEnd = hi < 1 ? 1 : 1 - (end?.[2] ?? 1)
+  const path = (t: number) => {
     const pos = project(route.path(t))
     if (!pos) return null
-    const bend = Math.sin(t * Math.PI) * height
-    return [pos[0] + (vertical ? bend : 0), pos[1] - (vertical ? 0 : bend), pos[2]]
+    if (!lift || t <= lo || t >= hi) return pos
+    const u = (t - lo) / (hi - lo)
+    // Foreshortening slows screen motion near the rim. Ease the lift there too.
+    const phase = u + u * (1 - u) * (u * rimEnd - (1 - u) * rimStart)
+    const bend = Math.sin(phase * Math.PI) * lift
+    return [pos[0] + nx * bend, pos[1] + ny * bend, pos[2]]
   }
+  return Object.assign(path, { seamWidth, nx, ny, lo, hi })
 }

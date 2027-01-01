@@ -68,6 +68,11 @@ export const transports = Object.keys(modes) as Mode[]
 export const ratios = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 }
 export type Ratio = keyof typeof ratios
 export const formats = Object.keys(ratios) as Ratio[]
+export const repeatStyles = ['count', 'lanes', 'single'] as const
+export type RepeatStyle = (typeof repeatStyles)[number]
+export function repeatStyleFor(value: unknown): RepeatStyle {
+  return repeatStyles.find((style) => style === value) ?? 'count'
+}
 export const palettes = {
   lagoon: {
     name: '海盐蓝',
@@ -166,6 +171,9 @@ export interface Project {
   intro: boolean
   introStickers: boolean
   keepRoutes: boolean
+  repeatStyle: RepeatStyle
+  flatMap: boolean
+  showQR: boolean
   outro: boolean
   showWishes: boolean
   showDates: boolean
@@ -229,6 +237,9 @@ export function blank(title = new Date().getFullYear() + ' 旅行手账'): Proje
     intro: true,
     introStickers: true,
     keepRoutes: true,
+    repeatStyle: 'count',
+    flatMap: false,
+    showQR: false,
     outro: true,
     showWishes: true,
     showDates: true,
@@ -332,7 +343,7 @@ export interface Clip {
 export function timeline(p: Project) {
   const legs = visibleLegs(p)
   const visits = visitedPlaces(legs)
-  const pages = p.intro && p.introStickers ? planIntro(visits) : []
+  const pages = p.intro && p.introStickers && !p.flatMap ? planIntro(visits) : []
   let duration = 0
   const clips: Clip[] = []
   function add(kind: Clip['kind'], seconds: number, index: number, leg?: Leg) {
@@ -340,10 +351,15 @@ export function timeline(p: Project) {
     clips.push({ kind, leg, index, id: leg?.id ?? kind, start: duration, length })
     duration = Math.round((duration + length) * 30) / 30
   }
-  if (legs.length && p.intro) add('intro', 2.5 + Math.max(0, pages.length - 1) * 1.9, -1)
+  const introLength =
+    p.flatMap && p.introStickers
+      ? 2.5 + clamp((visits.length - 8) * 0.12, 0, 2.5)
+      : 2.5 + Math.max(0, pages.length - 1) * 1.9
+  if (legs.length && p.intro) add('intro', introLength, -1)
   legs.forEach((leg, i) => add('route', leg.seconds + (p.showPhotos ? leg.photos.length * 1.8 : 0), i, leg))
-  if (legs.length && p.outro) add('outro', 3.5, legs.length)
-  return { clips, legs, pages, duration, stats: stats(legs, visits) }
+  // Leave enough still time to scan even when the rest of the film is sped up.
+  if (legs.length && p.outro) add('outro', p.showQR ? Math.max(4.5, 4 * p.speed) : 3.5, legs.length)
+  return { clips, legs, visits, pages, duration, stats: stats(legs, visits) }
 }
 export type Timeline = ReturnType<typeof timeline>
 export function clipAt(t: Timeline, seconds: number) {

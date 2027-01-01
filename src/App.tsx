@@ -10,6 +10,7 @@ import {
   Files,
   FolderOpen,
   Info,
+  ImageDown,
   MapPinned,
   Music2,
   Palette,
@@ -54,6 +55,7 @@ import { FeedbackButton, FeedbackContext, FeedbackDialog, type FeedbackSeed } fr
 import { Itinerary, type LegAction } from './components/Itinerary'
 import { AudioPanel, StickerPanel, StylePanel } from './components/Design'
 import { Preview } from './components/Preview'
+import { ImageDialog } from './components/ImageExport'
 import { LegDialog, BulkDialog } from './components/LegEditor'
 import { About, ExportDialog, LibraryDialog, MapPopup } from './components/Output'
 
@@ -68,7 +70,19 @@ type Modal =
   | Form
   | { kind: 'place'; hit: MapHit }
   | { kind: 'remove'; leg: Leg }
-  | { kind: 'about' | 'export' | 'library' | 'new' | 'rename' | 'bulk' | 'clear' | 'portable' | 'share' }
+  | {
+      kind:
+        | 'about'
+        | 'export'
+        | 'image'
+        | 'library'
+        | 'new'
+        | 'rename'
+        | 'bulk'
+        | 'clear'
+        | 'portable'
+        | 'share'
+    }
 const tabs = [
   { label: '行程', en: 'Trips', Icon: MapPinned },
   { label: '贴纸', en: 'Stickers', Icon: Sticker },
@@ -244,7 +258,13 @@ export default function App({ initial }: { initial: Project }) {
     const updated = timeline(next)
     const scene = updated.clips.find((c) => c.id === active?.id)
     commit(next, grouped ? key + selected : '')
-    if (['intro', 'introStickers', 'outro', 'showPhotos', 'speed'].includes(key))
+    if (key === 'showQR' && next.outro) player.seek(updated.duration, updated.duration)
+    else if (key === 'flatMap' && (next.intro || next.outro))
+      player.seek(next.intro ? 0 : updated.duration, updated.duration)
+    else if (key === 'repeatStyle' && film.repeatPreview !== undefined) {
+      const repeat = updated.clips.find((c) => c.leg && c.index === film.repeatPreview)
+      if (repeat?.leg) player.seek(repeat.start + (0.85 * repeat.leg.seconds) / p.speed, updated.duration)
+    } else if (['intro', 'introStickers', 'outro', 'showPhotos', 'speed'].includes(key))
       player.seek(scene ? scene.start + rel * scene.length : 0, updated.duration)
   }
   function travel(backward: boolean) {
@@ -635,14 +655,29 @@ export default function App({ initial }: { initial: Project }) {
               e.target.value = ''
             }}
           />
-          <button
-            className="primary export"
-            onClick={() => open({ kind: 'export' })}
-            disabled={!ready || !t.duration}
-          >
-            <Download />
-            {tr('导出视频', 'Export video')}
-          </button>
+          <div className="export-actions">
+            <button
+              className="secondary image-export"
+              title={tr('导出图片', 'Export image')}
+              aria-label={tr('导出图片', 'Export image')}
+              disabled={!ready || !t.duration}
+              onClick={() => open({ kind: 'image' })}
+            >
+              <ImageDown />
+              <span>{tr('导出图片', 'Export image')}</span>
+              <span className="short-image">{tr('图片', 'Image')}</span>
+            </button>
+            <button
+              className="primary export"
+              aria-label={tr('导出视频', 'Export video')}
+              onClick={() => open({ kind: 'export' })}
+              disabled={!ready || !t.duration}
+            >
+              <Download />
+              <span>{tr('导出视频', 'Export video')}</span>
+              <span className="short-video">{tr('视频', 'Video')}</span>
+            </button>
+          </div>
         </header>
 
         <main className="workbench">
@@ -707,6 +742,7 @@ export default function App({ initial }: { initial: Project }) {
           />
         )}
         {dialog?.kind === 'export' && <ExportDialog {...{ film, p, close, patch }} />}
+        {dialog?.kind === 'image' && <ImageDialog {...{ film, p, close }} />}
         {dialog?.kind === 'library' && (
           <LibraryDialog current={p.id} close={close} open={load} demo={() => load(demo())} />
         )}

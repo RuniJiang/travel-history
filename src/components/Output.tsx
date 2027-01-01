@@ -21,6 +21,7 @@ import { encodeVideo, preferredVideoFormat } from '../video/encode'
 import type { Film } from '../map/film'
 import type { MapHit } from '../map/routes'
 import { Dialog, RatioPicker } from './Common'
+import { QRPicker } from './MapOptions'
 import { ProjectCredit, TravelMapLink } from './Credits'
 
 interface ExportProps {
@@ -38,6 +39,7 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
   const [error, setError] = useState('')
   const signal = useRef<AbortController>(null)
   const preview = useRef<HTMLCanvasElement>(null)
+  const [closing, setClosing] = useState(false)
   const [abort, setAbort] = useState(false)
   const { width, height } = dimensions(p.ratio, quality)
   const withAudio = !!p.audio?.volume
@@ -61,8 +63,8 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
   }, [width, height, withAudio])
   useEffect(() => {
     const ctx = preview.current?.getContext('2d')
-    if (ctx) film.draw(ctx, 0, undefined, undefined, true)
-  }, [film, result, language])
+    if (ctx) film.draw(ctx, closing && p.outro ? duration : 0, undefined, undefined, true)
+  }, [film, result, language, closing, p.outro, duration])
   useEffect(
     () => () => {
       if (result) URL.revokeObjectURL(result.url)
@@ -182,7 +184,12 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
       ) : (
         <>
           <div className="export-preview">
-            <canvas ref={preview} width={film.w} height={film.h} aria-label={tr('封面预览', 'Cover preview')} />
+            <canvas
+              ref={preview}
+              width={film.w}
+              height={film.h}
+              aria-label={closing ? tr('片尾预览', 'Recap preview') : tr('封面预览', 'Cover preview')}
+            />
           </div>
           {busy ? (
             <>
@@ -211,6 +218,15 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
                   </button>
                 ))}
               </div>
+              {p.outro && (
+                <QRPicker
+                  value={p.showQR}
+                  onChange={(showQR) => {
+                    setClosing(true)
+                    patch({ showQR })
+                  }}
+                />
+              )}
               <p className="file-info">
                 {width} × {height} · 30 fps · {clock(duration)} ·{' '}
                 {withAudio ? tr('含音频', 'With audio') : tr('无声', 'Silent')} ·{' '}
@@ -449,8 +465,20 @@ export function About({ close }: { close: () => void }) {
         <h3>{tr('把旅程做成视频', 'Make a video')}</h3>
         <p>
           {tr(
-            '「画面」里的「保留已走路线」让前面的路线留在地图上。开启「片头全景」后，可用「弹出到访地贴纸」让入片地点按首次出现的顺序弹出。地点较多时会分组展示。点「从头播放」预览。',
-            'In “Style”, turn on “Keep past routes” to leave earlier paths on the map. With “Opening panorama” on, “Pop up visited places” shows each place once, in order of first appearance. Longer lists appear in groups. Select “Play from start” to preview.'
+            '在「画面 → 全景地图」选地球或平面地图。片头的到访地贴纸按首次出现的顺序弹出。地球会分组展示，平面图把世界展开在一页。途中镜头会跟随交通工具。点「从头播放」预览。',
+            'Under “Style → Overview map”, choose Globe or Flat map. The intro shows each stop once in order of first appearance. The globe groups nearby stops. Flat map shows the whole world at once. During trips, the camera follows your vehicle. Choose “Play from start” to preview.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '开启「保留已走路线」后，前面的路线会留在地图上。「往返路线」可以标次数、画多条弧线或只留一条线。往返一次记为 ×2。超过四条弧线后会标出总次数。GPX 和中途折返保留原轨迹。',
+            'Turn on “Keep past routes” to leave earlier paths on the map. “Repeat routes” can show a count, separate arcs or a single line. A round trip counts as ×2. After four arcs a tag shows the total. GPX and turnbacks keep their own tracks.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '点「导出图片」直接预览和下载全程地图。这里可以单独调整比例、地图、往返路线和二维码。想在片尾邀请朋友制作地图，可以在「导出视频」里开启「片尾二维码」。扫码链接不包含你的项目。',
+            'Choose “Export image” to preview and download your map as a PNG. Change the aspect ratio, map, routes and QR code independently. To invite friends to make their own map, enable “Closing QR code” in “Export video”. The link contains no project data.'
           )}
         </p>
         <p>

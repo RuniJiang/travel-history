@@ -6,6 +6,7 @@ import { palettes, type Clip, type Decorations, type Project, type Theme } from 
 import { dataURL, decode, photo } from '../media'
 import { stickerSearch } from '../stickerNames'
 import { RatioPicker, Toggle } from './Common'
+import { ProjectionPicker, QRPicker, RepeatHint, RepeatPicker } from './MapOptions'
 import { FeedbackButton } from './Feedback'
 
 export type PanelProps = {
@@ -304,7 +305,6 @@ export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => v
     lilac: 'Blueberry',
   }
   const toggles = [
-    ['outro', tr('片尾回顾', 'Closing recap')],
     ['showWishes', tr('地图上的地点插画', 'Landmark illustrations')],
     ['showLabels', tr('地点名称', 'Place names')],
     ['showDates', tr('日期', 'Dates')],
@@ -315,6 +315,17 @@ export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => v
     <div className="side-scroll">
       <h2>{tr('画面比例', 'Aspect ratio')}</h2>
       <RatioPicker value={p.ratio} onChange={(ratio) => patch({ ratio })} />
+      <h2>{tr('全景地图', 'Overview map')}</h2>
+      <ProjectionPicker value={p.flatMap} onChange={(flatMap) => patch({ flatMap })} />
+      <p className="map-tip">
+        {tr(
+          '用于片头、片尾和导出图片。途中跟随交通工具。',
+          'Applies to the intro, recap and images. Trips follow the vehicle.'
+        )}
+      </p>
+      <h2>{tr('往返路线', 'Repeat routes')}</h2>
+      <RepeatPicker value={p.repeatStyle} onChange={(repeatStyle) => patch({ repeatStyle })} />
+      <RepeatHint value={p.repeatStyle} />
       <h2>{tr('地图配色', 'Map colors')}</h2>
       <div className="palettes">
         {(Object.keys(palettes) as Theme[]).map((key) => {
@@ -363,6 +374,16 @@ export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => v
               checked={p.introStickers}
               onChange={(introStickers) => patch({ introStickers })}
             />
+          </div>
+        )}
+        <Toggle
+          label={tr('片尾回顾', 'Closing recap')}
+          checked={p.outro}
+          onChange={(outro) => patch({ outro })}
+        />
+        {p.outro && (
+          <div className="intro-option">
+            <QRPicker value={p.showQR} onChange={(showQR) => patch({ showQR })} />
           </div>
         )}
         {toggles.map(([k, title]) => (

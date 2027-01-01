@@ -44,6 +44,8 @@ import { paperGlobe } from './paper.js'
 import { mapRoutes } from './routes'
 import type { Box } from './placement'
 import { routeHistory } from './trails'
+import { pinLayer } from './pins'
+import { mapPoster } from './poster'
 import { introLayout, introStickers } from './intro'
 import { getLanguage } from '../i18n'
 
@@ -203,11 +205,16 @@ export function createFilm(p: Project) {
     tall = h > w
   const size = wide ? 312 : tall ? 318 : 258
   const routes = t.legs.map((leg) => routeMotion(leg, w, h, size))
-  const pastRoutes = routeHistory(t.legs, routes)
+  const pastRoutes = routeHistory(t.legs, routes, p.repeatStyle)
   const coverY = wide ? 0.51 : tall ? 0.521 : 0.567
+  const pins = pinLayer(p, t.legs, routes, w, h, size, h * coverY)
   type Backdrop = { key: string; canvas: HTMLCanvasElement; project: ReturnType<typeof paperGlobe> }
   const backdrops: Backdrop[] = []
   const layouts = new Map<string, ReturnType<typeof introLayout>>()
+  let flatIntro: ReturnType<typeof mapPoster> | undefined
+  let recap: ReturnType<typeof mapPoster> | undefined
+  let still: HTMLCanvasElement | undefined
+  let stillHits: ReturnType<ReturnType<typeof mapPoster>['draw']> = []
   function drawMap(
     ctx: Ctx,
     view: View,
@@ -271,7 +278,8 @@ export function createFilm(p: Project) {
     const clip = clipAt(t, seconds)
     const state = sceneMotion(clip, seconds, home, routes, t, p.showPhotos)
     const { type, transition, fade, progress, photo } = state
-    const view = manual ?? state.view
+    const afterFlat = !!clip?.leg && clip.index === 0 && p.flatMap && p.intro && !manual
+    const view = manual ?? (afterFlat ? routes[0].view : state.view)
     const cover = type === 'intro'
     const end = type === 'outro' ? transition : 0
     const cx = mix(w * 0.5, wide ? w * 0.299 : w * 0.5, end)
@@ -284,19 +292,67 @@ export function createFilm(p: Project) {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.imageSmoothingQuality = 'high'
-    const behind = !manual && state.dissolve
-    const completed = p.keepRoutes && clip && !cover ? clip.index : 0
-    if (behind) {
-      drawMap(ctx, behind, w * 0.5, h * coverY, size * behind.zoom, true, seconds, completed)
-      ctx.globalAlpha = transition
+    function decorate() {
+      for (const item of sceneArt(decorations, clip, seconds)) {
+        ctx.save()
+        if (item.scene) {
+          const a = item.enter ?? 0,
+            b = item.exit ?? 1
+          const length = Math.min(0.08, (b - a) * 0.4)
+          const appear = a ? ease((state.u - a) / length) : 1
+          const leave = b < 1 ? ease((b - state.u) / length) : 1
+          ctx.globalAlpha *= Math.max(0, Math.min(1, appear * leave * fade))
+        }
+        art(ctx, item.art, item.x * w, item.y * h, item.size * 720, item.angle)
+        ctx.restore()
+      }
     }
+    if (cover && clip && p.flatMap) {
+      flatIntro ??= mapPoster(p, 'intro')
+      const hits = flatIntro.draw(ctx, poster && !seconds ? 0.8 : state.u)
+      decorate()
+      ctx.restore()
+      return { view: home, hits, clip }
+    }
+    if (type === 'outro' && (p.flatMap || p.showQR)) {
+      recap ??= mapPoster(p, 'outro')
+      if (!still || still.width !== ctx.canvas.width || still.height !== ctx.canvas.height) {
+        still = document.createElement('canvas')
+        still.width = ctx.canvas.width
+        still.height = ctx.canvas.height
+        stillHits = recap.draw(still.getContext('2d', { alpha: false })!)
+      }
+      const opacity = ease(state.u / 0.19)
+      if (opacity < 1) {
+        const prev = routes.at(-1)!.view
+        drawMap(ctx, prev, w / 2, h * coverY, size * prev.zoom, true, seconds, p.keepRoutes ? t.legs.length : 0)
+      }
+      ctx.globalAlpha = opacity
+      ctx.drawImage(still, 0, 0, w, h)
+      ctx.globalAlpha = 1
+      decorate()
+      ctx.globalAlpha = opacity
+      recap.drawCode(ctx)
+      ctx.restore()
+      return { view: home, hits: opacity > 0.5 ? stillHits : [], clip }
+    }
+    const behind = !afterFlat && !manual && state.dissolve
+    const completed = p.keepRoutes && clip && !cover ? clip.index : 0
+    const behindProject = behind
+      ? drawMap(ctx, behind, w * 0.5, h * coverY, size * behind.zoom, true, seconds, completed)
+      : undefined
+    if (afterFlat && transition < 1) {
+      flatIntro ??= mapPoster(p, 'intro')
+      flatIntro.draw(ctx, 1)
+    }
+    if (behind || afterFlat) ctx.globalAlpha = transition
     const project = drawMap(
       ctx,
       view,
       cx,
       cy,
       radius,
-      !manual && !cover && (transition === 1 || (!!behind && !end)),
+      !manual && !cover && (transition === 1 || afterFlat || (!!behind && !end)),
       seconds,
       completed
     )
@@ -355,9 +411,11 @@ export function createFilm(p: Project) {
           routes,
           w,
           h,
-          cx,
-          cy,
-          radius,
+          pins,
+          history: pastRoutes,
+          behind: behindProject,
+          enter: state.enter,
+          leave: state.leave,
           zoom: view.zoom,
           index: clip?.leg ? clip.index : -1,
           time: seconds,
@@ -387,22 +445,10 @@ export function createFilm(p: Project) {
       else if (clip.leg.note) noteCard(ctx, clip.leg.note, w, h, ease((progress - 0.19) / 0.26) * fade)
     } else if (type === 'outro') summary(ctx, p, t, w, h, fade)
     texture(ctx, w, h)
-    for (const item of sceneArt(decorations, clip, seconds)) {
-      ctx.save()
-      if (item.scene) {
-        const a = item.enter ?? 0,
-          b = item.exit ?? 1
-        const length = Math.min(0.08, (b - a) * 0.4)
-        const appear = a ? ease((state.u - a) / length) : 1
-        const leave = b < 1 ? ease((b - state.u) / length) : 1
-        ctx.globalAlpha *= Math.max(0, Math.min(1, appear * leave * fade))
-      }
-      art(ctx, item.art, item.x * w, item.y * h, item.size * 720, item.angle)
-      ctx.restore()
-    }
+    decorate()
     ctx.restore()
     return { view, hits, clip }
   }
-  return { timeline: t, home, draw, w, h }
+  return { timeline: t, home, draw, w, h, repeatPreview: pastRoutes.repeatPreview }
 }
 export type Film = ReturnType<typeof createFilm>

@@ -1,0 +1,300 @@
+/* Use the same map and route controls in the editor and the image preview. */
+.choices.projection-picker,
+.choices.repeat-picker {
+  margin: 10px 0 8px;
+}
+.projection-picker button {
+  gap: 7px;
+}
+.repeat-picker button {
+  flex-direction: column;
+  padding: 6px 0 8px;
+  gap: 2px;
+  font-size: 13px;
+}
+.repeat-picker button svg {
+  width: 67px;
+  height: 28px;
+}
+.map-tip,
+.map-dimensions {
+  color: #596f70;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.qr-choice {
+  flex: 1;
+}
+.qr-choice .toggle {
+  width: 100%;
+}
+.qr-choice .map-tip {
+  padding-bottom: 7px;
+}
+.drawing-area canvas.fixed-map,
+.drawing-area canvas.fixed-map:active {
+  cursor: pointer;
+}
+.header .export-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 10px;
+}
+.header .export-actions .export {
+  margin-left: 0;
+}
+.header .image-export {
+  padding-inline: 14px;
+  gap: 7px;
+  color: var(--blue);
+  border-color: #b7cecb;
+  white-space: nowrap;
+}
+.header .short-image,
+.header .short-video {
+  display: none;
+}
+.image-dialog {
+  width: min(1040px, calc(100% - 32px));
+}
+.map-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  align-items: center;
+  gap: 26px;
+}
+.map-paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(305px, 49dvh, 535px);
+  border-radius: 14px;
+  background-color: #f1f2eb;
+  background-image: radial-gradient(#c5d2cb 0.7px, transparent 0.7px);
+  background-size: 13px 13px;
+  box-shadow: inset 0 0 0 1px #e2e4d9;
+  padding: 16px;
+}
+.map-paper canvas,
+.map-paper img {
+  display: block;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow:
+    0 4px 16px #36443816,
+    0 1px 4px #36443817;
+}
+.map-paper canvas[hidden] {
+  display: none;
+}
+.map-sheet-main .map-tip {
+  margin-top: 12px;
+}
+.map-sheet-settings h3 {
+  font-size: 15px;
+}
+.map-sheet-settings h3:not(:first-child) {
+  margin-top: 15px;
+}
+.map-sheet-settings .ratios {
+  margin-top: 9px;
+}
+.map-sheet-settings .ratios button {
+  padding: 8px 0;
+}
+.map-sheet-settings .ratios small {
+  display: none;
+}
+.map-sheet-settings .qr-choice {
+  border-top: 1px dashed var(--line);
+  padding-top: 5px;
+  margin-top: 12px;
+}
+.image-dialog .dialog-foot {
+  justify-content: space-between;
+}
+.map-dimensions {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.header .brand {
+  flex-shrink: 0;
+}
+@media (max-width: 1400px) {
+  .header .export-actions {
+    gap: 7px;
+    margin-left: 3px;
+  }
+  .header .image-export {
+    padding: 0;
+    min-width: 41px;
+  }
+  .header .image-export span {
+    display: none;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1400px) {
+  .header .image-export {
+    padding-inline: 11px;
+  }
+  .header .image-export span:first-of-type {
+    display: inline;
+  }
+  html:lang(en) .header .image-export span:first-of-type {
+    display: none;
+  }
+  html:lang(en) .header .image-export .short-image {
+    display: inline;
+  }
+}
+@media (min-width: 941px) and (max-width: 1060px) {
+  .header .projects span,
+  .header .projects svg:last-child {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-width: 730px) {
+  .header .undo,
+  .header .redo {
+    width: 30px;
+  }
+  .header .language-switch {
+    padding-inline: 2px;
+  }
+  .header .divider {
+    display: none;
+  }
+  .header .brand {
+    padding-right: 9px;
+  }
+}
+@media (max-width: 800px) {
+  .header .export-actions {
+    gap: 5px;
+    margin-left: 0;
+  }
+  .header .image-export {
+    min-height: 36px;
+    min-width: 36px;
+    border-radius: 10px;
+  }
+  .header .image-export svg {
+    width: 18px;
+    height: 18px;
+  }
+  .map-sheet {
+    grid-template-columns: minmax(0, 1fr) 256px;
+    gap: 16px;
+  }
+}
+@media (max-width: 680px) {
+  .header .export-actions {
+    grid-row: 1;
+    grid-column: 4;
+    justify-self: end;
+  }
+  .header .image-export {
+    min-height: 35px;
+    min-width: 34px;
+  }
+  .image-dialog {
+    width: calc(100% - 16px);
+  }
+  .map-sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .map-paper {
+    height: clamp(142px, 31dvh, 335px);
+    padding: 9px;
+  }
+  .map-sheet-main .map-tip {
+    margin-top: 8px;
+  }
+  .map-sheet-settings h3,
+  .map-sheet-settings .ratios i {
+    display: none;
+  }
+  .map-sheet-settings .ratios {
+    margin-bottom: 10px;
+  }
+  .map-sheet-settings .ratios button {
+    min-height: 37px;
+  }
+  .image-dialog .dialog-foot {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .map-dimensions {
+    font-size: 12px;
+  }
+}
+@media (max-width: 432px) {
+  .header .export span:first-of-type {
+    display: none;
+  }
+  .header .short-video {
+    display: inline;
+  }
+  .header .export-actions button.export {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .header .export-actions button.export svg {
+    width: 15px;
+    height: 15px;
+    display: inline;
+  }
+}
+@media (min-width: 374px) and (max-width: 680px) {
+  html:lang(zh) .header .image-export .short-image {
+    display: inline;
+    font-size: 13px;
+  }
+  html:lang(zh) .header .image-export {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  html:lang(zh) .header .image-export svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+@media (min-width: 374px) and (max-width: 404px) {
+  html:lang(zh) .header .image-export svg,
+  html:lang(zh) .header .export-actions button.export svg {
+    display: none;
+  }
+}
+@media (max-width: 373px) {
+  .header .export-actions button.export svg {
+    display: none;
+  }
+  .header .brand {
+    gap: 4px;
+  }
+  .header .brand h1 {
+    font-size: 23px;
+  }
+  .header .brand img {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 355px) {
+  .image-dialog .dialog-foot .primary {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .image-dialog .dialog-foot .primary svg {
+    display: none;
+  }
+  .map-dimensions {
+    font-size: 11px;
+  }
+}

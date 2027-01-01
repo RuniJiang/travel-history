@@ -8,6 +8,7 @@ import {
   formats,
   isStationary,
   palettes,
+  repeatStyleFor,
   transports,
   uid,
   validDate,
@@ -77,9 +78,16 @@ export async function listProjects(): Promise<ProjectInfo[]> {
   for (const draft of drafts.values()) byId.set(draft.id, info(draft))
   return [...byId.values()].sort((a, b) => b.updated - a.updated)
 }
-// Projects saved before map trails and the sticker intro have neither switch.
+// Older projects have no settings for trails, projections or sharing.
 function withMapDefaults(p: Project): Project {
-  return { ...p, keepRoutes: p.keepRoutes ?? true, introStickers: p.introStickers ?? true }
+  return {
+    ...p,
+    keepRoutes: p.keepRoutes ?? true,
+    introStickers: p.introStickers ?? true,
+    repeatStyle: repeatStyleFor(p.repeatStyle),
+    flatMap: p.flatMap === true,
+    showQR: p.showQR === true,
+  }
 }
 export async function getProject(id: string): Promise<Project | undefined> {
   const saved = drafts.get(id) ?? (await transaction<Project | undefined>((p) => p.get(id)))
@@ -278,12 +286,15 @@ export async function readBackup(file: File): Promise<Project> {
     result.year = p.year && result.legs.some((l) => l.start.startsWith(p.year)) ? str(p.year, 4) : ''
     result.ratio = p.ratio
     result.theme = p.theme
+    result.repeatStyle = repeatStyleFor(p.repeatStyle)
     result.speed = clamp(p.speed, 0.25, 4)
     result.vehicleSize = Number.isFinite(p.vehicleSize) ? clamp(p.vehicleSize, 0, 2) : 1
     for (const k of [
       'intro',
       'introStickers',
       'keepRoutes',
+      'flatMap',
+      'showQR',
       'outro',
       'showWishes',
       'showDates',
