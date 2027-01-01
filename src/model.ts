@@ -1,6 +1,7 @@
 import { geoDistance } from 'd3-geo'
 import { displayPlace, type Place } from './geo'
 import { tr, getLanguage } from './i18n'
+import { planIntro, type Visit } from './map/overview'
 
 export type { Place }
 export const modes = {
@@ -15,6 +16,7 @@ export const modes = {
   hike: '徒步',
   walk: '步行',
   stay: '打卡',
+  home: '家',
   ufo: '飞碟',
 }
 export type Mode = keyof typeof modes
@@ -30,10 +32,14 @@ const englishModes: Record<Mode, string> = {
   hike: 'Hike',
   walk: 'Walk',
   stay: 'Check-in',
+  home: 'Home',
   ufo: 'UFO',
 }
 export function modeLabel(mode: Mode) {
   return tr(modes[mode], englishModes[mode])
+}
+export function isStationary(mode?: Mode | '') {
+  return mode === 'stay' || mode === 'home'
 }
 export function displayTitle(title: string, customTitle = false) {
   if (customTitle) return title
@@ -52,7 +58,7 @@ export function modeName(leg: Pick<Leg, 'mode' | 'variant' | 'track' | 'transpor
 }
 export function legHeading(leg: Leg) {
   const to = displayPlace(leg.to).name
-  if (leg.mode === 'stay') return to
+  if (isStationary(leg.mode)) return to
   const from = displayPlace(leg.from).name
   if (leg.track?.effect === 'turnback') return tr(from + '起飞后折返', 'Flight back to ' + from)
   if (from === to && leg.track) return tr(from + '环线', from + ' loop')
@@ -158,6 +164,8 @@ export interface Project {
   theme: Theme
   speed: number
   intro: boolean
+  introStickers: boolean
+  keepRoutes: boolean
   outro: boolean
   showWishes: boolean
   showDates: boolean
@@ -173,7 +181,7 @@ export const uid = () => crypto.randomUUID()
 export const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 export const coords = (p: Place): [number, number] => [p.lon, p.lat]
 export const distance = (leg: Pick<Leg, 'from' | 'to' | 'track'> & { mode?: Mode }) =>
-  leg.mode === 'stay' ? 0 : (leg.track?.km ?? geoDistance(coords(leg.from), coords(leg.to)) * 6371.0088)
+  isStationary(leg.mode) ? 0 : (leg.track?.km ?? geoDistance(coords(leg.from), coords(leg.to)) * 6371.0088)
 export const formatDistance = (km: number) =>
   km < 1 ? Math.round(km * 1000) + ' m' : Math.round(km).toLocaleString('en-US') + ' km'
 // Form totals from unrounded distances. A stationary visit has no mileage label.
@@ -219,6 +227,8 @@ export function blank(title = new Date().getFullYear() + ' 旅行手账'): Proje
     theme: 'lagoon',
     speed: 1,
     intro: true,
+    introStickers: true,
+    keepRoutes: true,
     outro: true,
     showWishes: true,
     showDates: true,
@@ -262,8 +272,29 @@ export function demo(): Project {
   return { ...blank(demoTitle), sample: true, legs }
 }
 
-export function stats(legs: Leg[]) {
-  const unique = new Set<string>()
+export function visitedPlaces(legs: Leg[]) {
+  const visits = new Map<string, Visit>()
+  function priority(leg?: Leg) {
+    if (!leg) return 0
+    return (leg.mode === 'home' ? 3 : 1) + (leg.sticker !== undefined ? 1 : 0)
+  }
+  function add(place: Place, arrival?: Leg) {
+    const key = place.lat.toFixed(4) + ',' + place.lon.toFixed(4)
+    const earlier = visits.get(key)
+    // Preserve first appearance order. A home or a manual illustration (including
+    // "none") can replace the automatic sticker from an earlier departure.
+    if (!earlier || priority(arrival) > priority(earlier.arrival)) {
+      visits.set(key, { place, arrival })
+    }
+  }
+  for (const leg of legs) {
+    if (!isStationary(leg.mode)) add(leg.from)
+    add(leg.to, leg)
+  }
+  return [...visits.values()]
+}
+
+export function stats(legs: Leg[], visits = visitedPlaces(legs)) {
   const counts = new Map<Mode, number>()
   const byDate = [...legs].sort((a, b) => a.start.localeCompare(b.start))
   let km = 0,
@@ -271,7 +302,6 @@ export function stats(legs: Leg[]) {
     previous = -Infinity,
     photos = 0
   for (const leg of byDate) {
-    for (const p of [leg.from, leg.to]) unique.add(p.lat.toFixed(4) + ',' + p.lon.toFixed(4))
     counts.set(leg.mode, (counts.get(leg.mode) ?? 0) + 1)
     km += distance(leg)
     photos += leg.photos.length
@@ -280,7 +310,7 @@ export function stats(legs: Leg[]) {
     days += Math.max(0, end - Math.max(start, previous + 1) + 1)
     previous = Math.max(previous, end)
   }
-  return { km, days, count: legs.length, places: unique.size, modes: Array.from(counts), photos }
+  return { km, days, count: legs.length, places: visits.length, modes: Array.from(counts), photos }
 }
 
 export function yearLegs(p: Project) {
@@ -301,6 +331,8 @@ export interface Clip {
 
 export function timeline(p: Project) {
   const legs = visibleLegs(p)
+  const visits = visitedPlaces(legs)
+  const pages = p.intro && p.introStickers ? planIntro(visits) : []
   let duration = 0
   const clips: Clip[] = []
   function add(kind: Clip['kind'], seconds: number, index: number, leg?: Leg) {
@@ -308,10 +340,10 @@ export function timeline(p: Project) {
     clips.push({ kind, leg, index, id: leg?.id ?? kind, start: duration, length })
     duration = Math.round((duration + length) * 30) / 30
   }
-  if (legs.length && p.intro) add('intro', 2.5, -1)
+  if (legs.length && p.intro) add('intro', 2.5 + Math.max(0, pages.length - 1) * 1.9, -1)
   legs.forEach((leg, i) => add('route', leg.seconds + (p.showPhotos ? leg.photos.length * 1.8 : 0), i, leg))
   if (legs.length && p.outro) add('outro', 3.5, legs.length)
-  return { clips, legs, duration, stats: stats(legs) }
+  return { clips, legs, pages, duration, stats: stats(legs, visits) }
 }
 export type Timeline = ReturnType<typeof timeline>
 export function clipAt(t: Timeline, seconds: number) {

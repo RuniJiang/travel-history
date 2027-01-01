@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1040" viewBox="-25 -25 300 260">
+  <g stroke="#100f10" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#77b792" d="M10 179 Q13 168 40 167 L198 159 Q236 161 241 176 Q248 190 215 191 Q180 198 137 196 Q85 202 50 196 Q1 194 10 179 Z"/>
+
+    <g id="walls">
+      <path fill="#edc88d" d="M159 81 L220 81 L222 171 Q203 177 161 181 Z"/>
+      <path fill="#c78c55" stroke="none" d="M161 96 L218 89 L218 106 L164 113 Z"/>
+      <path fill="#fff5dc" d="M35 94 L102 28 L165 93 Q164 119 166 180 Q102 183 34 180 Z"/>
+      <path fill="#f1d3a0" stroke="none" d="M37 111 L37 97 L102 31 L162 90 L163 111 Q132 84 102 48 Z"/>
+      <path fill="none" stroke="#cf975b" stroke-width="3.6" d="M48 109 L54 109 M141 99 L148 99 M124 164 L137 164 M144 172 L151 172"/>
+    </g>
+
+    <g id="roof">
+      <path fill="#d84d3b" d="M101 16 Q131 16 166 22 Q202 55 234 88 Q240 95 231 95 L171 104 Z"/>
+      <path fill="#ac382b" stroke="none" d="M137 62 L172 92 Q199 88 226 86 L231 92 L173 101 Z"/>
+      <path fill="none" stroke="#892b23" stroke-width="3.8" d="M127 37 Q136 42 144 36 Q154 42 163 37 L174 38 M145 58 Q157 63 165 56 Q178 61 185 54 L198 55 M166 78 Q176 83 186 74 Q197 78 204 71 L215 72"/>
+      <path fill="none" stroke="#ff9c5b" stroke-width="3.6" d="M126 25 L143 26 M185 66 L193 64"/>
+      <path fill="#ba5535" d="M177 53 L176 17 L201 16 L202 58 Q189 60 177 53 Z"/>
+      <path fill="none" stroke="#f6b371" stroke-width="3.5" d="M184 33 L190 33 M191 45 L196 45"/>
+      <path fill="#e97c50" stroke-width="4.35" d="M172 10 Q187 8 204 10 L205 22 L172 23 Z"/>
+      <path fill="#ea5c40" stroke-width="5.4" d="M19 92 Q53 59 94 18 Q101 11 109 19 Q145 60 182 94 Q187 100 178 107 Q174 111 168 106 Q127 68 101 37 Q68 73 31 107 Q26 111 19 104 Q12 98 19 92 Z"/>
+      <path fill="none" stroke="#ffb36c" stroke-width="4.1" d="M42 79 L74 48 M83 39 L92 30 M111 33 L126 50"/>
+    </g>
+
+    <g id="attic">
+      <path fill="#e35440" stroke-width="4" d="M101 93 Q82 81 84 72 Q86 62 95 65 Q99 66 102 71 Q109 60 117 66 Q129 75 101 93 Z"/>
+      <path fill="none" stroke="#ffdbb6" stroke-width="3.3" d="M90 74 Q90 70 94 71"/>
+    </g>
+
+    <g id="door">
+      <path fill="#258c89" d="M55 180 L55 128 Q55 104 77 104 Q99 103 99 127 L99 181 Z"/>
+      <path fill="#186061" stroke="none" d="M58 176 L58 129 Q58 110 74 108 Q64 115 64 129 L65 172 L96 172 L96 179 Z"/>
+      <path fill="none" stroke="#83cfbf" stroke-width="3.9" d="M71 116 Q84 108 90 122"/>
+      <circle fill="#ffce59" stroke-width="3.1" cx="87" cy="147" r="5.1"/>
+      <path fill="#cfb393" stroke-width="4.3" d="M50 178 L104 177 L109 189 L46 190 Z"/>
+      <path fill="none" stroke="#fff5dc" stroke-width="3.4" d="M55 183 L75 183"/>
+    </g>
+
+    <g id="windows">
+      <path fill="#ffd75d" stroke-width="4.65" d="M113 112 Q133 110 151 112 L151 148 L113 148 Z"/>
+      <path fill="#ffaf39" stroke="none" d="M116 138 L148 132 L148 146 L116 146 Z"/>
+      <path fill="none" stroke="#fff8bc" stroke-width="3.8" d="M119 123 L125 117 M138 122 L143 117"/>
+      <path fill="none" stroke-width="3.65" d="M132 112 L132 147 M114 129 L150 129"/>
+      <path fill="#cb8550" stroke-width="4.1" d="M109 148 Q133 147 155 148 L154 156 L109 156 Z"/>
+      <path fill="#ffce59" stroke-width="4.35" d="M181 113 L207 110 L207 139 L181 143 Z"/>
+      <path fill="none" stroke-width="3.55" d="M194 112 L194 140"/>
+    </g>
+
+    <g id="garden">
+      <path fill="#408664" d="M15 180 Q1 171 14 158 Q9 144 23 141 Q35 132 44 146 Q57 144 55 160 Q67 170 53 179 Q34 185 15 180 Z"/>
+      <path fill="none" stroke="#9cc872" stroke-width="4.3" d="M19 165 L23 170 M39 171 L44 166"/>
+      <path fill="#ffe073" stroke-width="3.3" d="M25 148 Q31 138 36 148 Q48 150 40 158 Q40 169 30 163 Q19 168 20 158 Q12 149 25 148 Z"/>
+      <circle fill="#d46836" stroke="none" cx="30" cy="154" r="3.5"/>
+      <path fill="#3b8560" d="M162 182 Q150 170 165 160 Q164 142 184 146 Q195 131 208 146 Q226 139 229 158 Q247 165 232 179 Q205 189 162 182 Z"/>
+      <path fill="none" stroke="#9cc872" stroke-width="4.6" d="M172 166 L176 171 M180 169 L185 163 M212 170 L217 165"/>
+      <path fill="#f46b4c" stroke-width="3.35" d="M193 151 Q199 140 205 151 Q217 152 210 161 Q211 171 200 166 Q190 173 189 163 Q179 153 193 151 Z"/>
+      <circle fill="#ffdc61" stroke="none" cx="199" cy="157" r="3.6"/>
+      <path fill="none" stroke="#275945" stroke-width="3.8" d="M126 187 L133 187 M143 185 L147 185"/>
+    </g>
+  </g>
+</svg>

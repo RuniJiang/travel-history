@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowLeftRight,
+  Camera,
   Check,
   ChevronDown,
   ClipboardPaste,
   FileUp,
   Footprints,
+  House,
   ImagePlus,
   Map,
   Mountain,
   Plus,
+  Route,
   Sticker,
   Trash2,
   X,
 } from 'lucide-react'
-import { artFor, stickerFor, vehicle } from '../assets'
+import { artFor, legSticker, stickerFor, vehicle } from '../assets'
 import { parseItinerary } from '../geo/itinerary'
 import { tr } from '../i18n'
 import { photo } from '../media'
@@ -22,6 +25,7 @@ import {
   dateString,
   distance,
   formatDistance,
+  isStationary,
   modeLabel,
   transports,
   uid,
@@ -36,6 +40,7 @@ import { MAX_GPX_BYTES, parseGpx } from '../track'
 import { Dialog } from './Common'
 import { StickerGrid } from './Design'
 import { lookup, PlaceField, valueOf, type LocationInput } from './PlaceField'
+import './home.css'
 
 type Save = (legs: Leg[], replace: boolean, again?: boolean) => void
 type Props = {
@@ -55,9 +60,100 @@ function heading(kind: Props['mode']) {
   }[kind]
 }
 
-function placeLabel(single: boolean, returning = false) {
+type RecordType = 'route' | 'stay' | 'home'
+const routeModes = transports.filter((m) => !isStationary(m))
+
+function recordType(mode?: Mode): RecordType {
+  return mode === 'home' || mode === 'stay' ? mode : 'route'
+}
+
+function RecordPicker({
+  mode,
+  select,
+  disabled,
+}: {
+  mode?: Mode
+  select: (type: RecordType) => void
+  disabled?: boolean
+}) {
+  const choices = [
+    ['route', Route, tr('路线', 'Route')],
+    ['stay', Camera, modeLabel('stay')],
+    ['home', House, modeLabel('home')],
+  ] as const
+  const active = recordType(mode)
+  return (
+    <div className="record-types" role="group" aria-label={tr('记录类型', 'Entry type')}>
+      {choices.map(([type, Icon, label]) => (
+        <button
+          type="button"
+          key={type}
+          disabled={disabled}
+          aria-pressed={type === active}
+          onClick={() => {
+            if (type !== active) select(type)
+          }}
+        >
+          <Icon aria-hidden="true" />
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+type Entry = {
+  mode?: Mode
+  from: LocationInput
+  to: LocationInput
+  returning?: boolean
+  variant?: Variant
+  track?: Leg['track']
+  sticker?: string
+  transportName?: string
+  labels?: string[]
+}
+type EntryDraft = Entry & { saved?: Partial<Record<RecordType, Entry>> }
+
+// Keep route-only settings out of single-place records. Switching back restores the
+// exact draft, including a GPX loop or a turnaround point and any custom labels.
+function switchEntry(draft: EntryDraft, next: RecordType, routeMode?: Mode): EntryDraft {
+  const { saved, ...current } = draft
+  const previous = recordType(current.mode)
+  if (next === previous) return draft
+  const useOrigin = previous === 'route' && (current.returning || !current.to.text.trim())
+  const point = useOrigin ? current.from : current.to
+  const label = current.labels?.[useOrigin ? 0 : 1] || ''
+  let entry = saved?.[next]
+  if (next === 'route') {
+    entry ??= { mode: routeMode, from: valueOf(), to: valueOf() }
+    // A blank route can start at the place just entered. Never replace existing endpoints.
+    if (!entry.from.text && !entry.to.text && point.text) entry = { ...entry, from: point, labels: [label, ''] }
+  } else {
+    entry ??= { mode: next, from: point, to: point, labels: ['', label] }
+  }
+  return { ...entry, saved: { ...saved, [previous]: current } }
+}
+
+function placeLabel(mode?: Mode, returning = false) {
   if (returning) return tr('折返点', 'Turnaround point')
-  return single ? tr('打卡地点', 'Check-in location') : tr('目的地', 'Destination')
+  if (mode === 'home') return tr('居住地', 'Home location')
+  return mode === 'stay' ? tr('打卡地点', 'Check-in location') : tr('目的地', 'Destination')
+}
+
+function startLabel(mode?: Mode) {
+  return tr(mode === 'home' ? '开始日期' : '出发日期', 'Start date')
+}
+
+function HomeHint() {
+  return (
+    <p className="home-hint">
+      {tr(
+        '填写城市或区域即可，下一段行程可以从家出发。',
+        'A city or neighborhood is enough. Your next trip can start from home.'
+      )}
+    </p>
+  )
 }
 
 function validate(
@@ -65,16 +161,17 @@ function validate(
   end: string,
   from?: Place,
   to?: Place,
-  single = false,
+  mode?: Mode,
   hasTrack = false,
   returning = false
 ) {
+  const single = isStationary(mode)
   if (!validDate(start) || !validDate(end))
-    return tr('请填写完整的出发和结束日期。', 'Enter a valid start and end date.')
-  if (end < start) return tr('结束日期不能早于出发日期。', 'The end date cannot be before the start date.')
+    return tr('请填写完整的开始和结束日期。', 'Enter a valid start and end date.')
+  if (end < start) return tr('结束日期不能早于开始日期。', 'The end date cannot be before the start date.')
   if (!from || !to) {
     const location =
-      !single && !from ? tr('出发地', 'starting point') : placeLabel(single, returning).toLowerCase()
+      !single && !from ? tr('出发地', 'starting point') : placeLabel(mode, returning).toLowerCase()
     return tr(
       '请从候选中选定' + location + '，也可以直接输入经纬度。',
       'Select a ' + location + ' from the list or enter coordinates.'
@@ -99,41 +196,55 @@ function SampleChoice({ replace, set }: { replace: boolean; set: (v: boolean) =>
 }
 
 export function LegDialog({ initial, mode: kind, close, save, replaceSample }: Props) {
-  const [from, fromSet] = useState(() => valueOf(initial.from))
-  const [to, toSet] = useState(() => valueOf(initial.track?.turnAt ?? initial.to))
-  const [returning, setReturning] = useState(!!initial.track?.turnAt)
-  const [variant, setVariant] = useState<Variant | undefined>(initial.variant)
+  const [draft, setDraft] = useState<EntryDraft>(() => {
+    const single = isStationary(initial.mode)
+    return {
+      mode: initial.mode || 'plane',
+      from: valueOf(initial.from),
+      to: valueOf(single ? (initial.to ?? initial.from) : (initial.track?.turnAt ?? initial.to)),
+      returning: !single && !!initial.track?.turnAt,
+      track: single || initial.track?.turnAt ? undefined : initial.track,
+      variant: single ? undefined : initial.variant,
+      sticker: initial.sticker,
+      transportName: initial.transportName,
+    }
+  })
+  const {
+    from,
+    to,
+    returning,
+    variant,
+    track,
+    mode = 'plane',
+    sticker,
+    transportName = '',
+    labels = ['', ''],
+  } = draft
+  const patch = (values: Partial<Entry>) => setDraft((prev) => ({ ...prev, ...values }))
   const [effect, setEffect] = useState(initial.effect)
   const [review, setReview] = useState(initial.review)
   const [dateLabel, setDateLabel] = useState(initial.dateLabel || '')
-  const [transportName, setTransportName] = useState(initial.transportName || '')
   const [start, setStart] = useState(initial.start || dateString())
   const [end, setEnd] = useState(initial.end || initial.start || dateString())
-  const [mode, setMode] = useState<Mode>(initial.mode || 'plane')
-  const [sticker, setSticker] = useState(initial.sticker)
   const [note, setNote] = useState(initial.note || '')
   const [seconds, setSeconds] = useState(initial.seconds || 4)
   const [photos, setPhotos] = useState(initial.photos || [])
-  const [track, setTrack] = useState(initial.track?.turnAt ? undefined : initial.track)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [replace, setReplace] = useState(replaceSample)
   const [showArt, setShowArt] = useState(false)
-  const [labels, setLabels] = useState(['', ''])
   const isEdit = kind === 'edit'
-  const single = mode === 'stay'
+  const single = isStationary(mode)
+  const home = mode === 'home'
   const destination = returning ? from.place : to.place
-  const chosen = sticker ?? (destination && stickerFor(destination))
-  const altLabel = placeLabel(single, returning)
+  const chosen = destination
+    ? legSticker({ mode, sticker, to: destination })
+    : (sticker ?? (home ? 'home.webp' : undefined))
+  const altLabel = placeLabel(mode, returning)
   useEffect(() => setError(''), [from, to, start, end, mode, returning, track])
   function chooseMode(k: Mode) {
     if (k === mode) return
-    if (k === 'stay' && !to.place && from.place) toSet(from)
-    if (k === 'stay') setTrack(undefined)
-    setVariant(undefined)
-    setReturning(false)
-    setTransportName('')
-    setMode(k)
+    patch({ mode: k, variant: undefined, returning: false, transportName: '' })
   }
   function changeDate(value: string) {
     if (!end || end === start || end < value) setEnd(value)
@@ -142,7 +253,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
   }
   function submit(again = false) {
     const origin = single ? to.place : from.place
-    const problem = validate(start, end, origin, to.place, single, !!track, returning)
+    const problem = validate(start, end, origin, to.place, mode, !!track, returning)
     if (problem || !origin || !to.place) {
       setError(problem)
       return
@@ -153,7 +264,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
       sticker: stickerFor(p),
     })
     const a = named(origin, single ? labels[1] : labels[0]),
-      b = named(to.place, labels[1])
+      b = single ? a : named(to.place, labels[1])
     const leg: Leg = {
       start,
       end,
@@ -161,7 +272,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
       to: returning ? a : b,
       mode,
       seconds,
-      variant,
+      variant: single ? undefined : variant,
       effect,
       review,
       hidden: initial.hidden,
@@ -169,7 +280,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
       note: note.trim(),
       photos,
       sticker,
-      track: returning ? turnback(a, b) : track,
+      track: single ? undefined : returning ? turnback(a, b) : track,
       dateLabel: dateLabel.trim() || undefined,
       transportName: transportName.trim() || undefined,
     }
@@ -191,13 +302,13 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
     }
   }
   async function gpx(file: File) {
+    setBusy(true)
     setError('')
     try {
       if (file.size > MAX_GPX_BYTES)
         throw Error(tr('请选择 24 MB 以内的 GPX 文件。', 'Choose a GPX file up to 24 MB.'))
       const result = parseGpx(await file.text())
       const last = result.points.at(-1)!
-      setTrack({ points: result.points, km: result.km, breaks: result.breaks })
       const coord = (xy: number[], value: LocationInput, fallback: string, title?: string) => {
         const place: Place = { name: title || fallback, lon: xy[0], lat: xy[1] }
         if (value.place && distance({ from: value.place, to: place }) < 0.25)
@@ -205,24 +316,33 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
         if (title) place.customName = true
         return valueOf(place)
       }
-      fromSet(coord(result.points[0], from, tr('起点', 'Start')))
-      toSet(coord(last, to, tr('终点', 'Finish'), result.title))
-      setReturning(false)
-      setLabels(['', ''])
-      setSticker(undefined)
-      setVariant(undefined)
-      setTransportName('')
+      patch({
+        mode: ['bike', 'walk', 'hike', 'car', 'train', 'bullet'].includes(mode) ? mode : 'hike',
+        from: coord(result.points[0], from, tr('起点', 'Start')),
+        to: coord(last, to, tr('终点', 'Finish'), result.title),
+        track: { points: result.points, km: result.km, breaks: result.breaks },
+        returning: false,
+        labels: ['', ''],
+        sticker: undefined,
+        variant: undefined,
+        transportName: '',
+      })
       if (result.start) setStart(result.start)
       if (result.end) setEnd(result.end)
-      if (!['bike', 'walk', 'hike', 'car', 'train', 'bullet'].includes(mode)) setMode('hike')
     } catch (e) {
       setError((e as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
   if (showArt)
     return (
       <Dialog
-        title={tr('选择目的地贴纸', 'Choose a destination sticker')}
+        title={
+          home
+            ? tr('选择家的贴纸', 'Choose a home sticker')
+            : tr('选择目的地贴纸', 'Choose a destination sticker')
+        }
         close={() => setShowArt(false)}
         size="pick-dialog"
         footer={
@@ -230,7 +350,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
             <button
               className="subtle"
               onClick={() => {
-                setSticker('')
+                patch({ sticker: '' })
                 setShowArt(false)
               }}
             >
@@ -239,7 +359,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
             <button
               className="secondary"
               onClick={() => {
-                setSticker(undefined)
+                patch({ sticker: undefined })
                 setShowArt(false)
               }}
             >
@@ -252,7 +372,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
           initial={chosen}
           compact
           choose={(v) => {
-            setSticker(v)
+            patch({ sticker: v })
             setShowArt(false)
           }}
         />
@@ -312,9 +432,14 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
           </button>
         </div>
       )}
+      <RecordPicker
+        mode={mode}
+        disabled={busy}
+        select={(type) => setDraft(switchEntry(draft, type, 'plane'))}
+      />
       <div className="date-grid">
         <label className="field">
-          {tr('出发日期', 'Start date')}
+          {startLabel(mode)}
           <input
             type="date"
             required
@@ -338,18 +463,18 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
           />
         </label>
       </div>
-      <div className={'address-grid' + (single ? ' single-place' : '')}>
+      <div key={recordType(mode)} className={'address-grid' + (single ? ' single-place' : '')}>
         {single ? (
           <div className="field">
-            <span>{tr('打卡地点', 'Check-in location')}</span>
+            <span>{altLabel}</span>
             <PlaceField
-              label={tr('打卡地点', 'Check-in location')}
+              label={altLabel}
+              start={home}
+              placeholder={home ? tr('城市或区域', 'City or neighborhood') : undefined}
               value={to}
-              change={(v) => {
-                toSet(v)
-                setLabels(['', ''])
-              }}
+              change={(v) => patch({ from: v, to: v, labels: ['', ''] })}
             />
+            {home && <HomeHint />}
           </div>
         ) : track ? (
           <>
@@ -359,9 +484,11 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
                 value={from.text}
                 maxLength={70}
                 onChange={(e) =>
-                  fromSet({
-                    text: e.target.value,
-                    place: { ...from.place!, name: e.target.value, customName: true },
+                  patch({
+                    from: {
+                      text: e.target.value,
+                      place: { ...from.place!, name: e.target.value, customName: true },
+                    },
                   })
                 }
               />
@@ -372,9 +499,11 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
                 value={to.text}
                 maxLength={70}
                 onChange={(e) =>
-                  toSet({
-                    text: e.target.value,
-                    place: { ...to.place!, name: e.target.value, customName: true },
+                  patch({
+                    to: {
+                      text: e.target.value,
+                      place: { ...to.place!, name: e.target.value, customName: true },
+                    },
                   })
                 }
               />
@@ -388,10 +517,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
                 start
                 value={from}
                 label={tr('出发地', 'From')}
-                change={(v) => {
-                  fromSet(v)
-                  setLabels(['', labels[1]])
-                }}
+                change={(v) => patch({ from: v, labels: ['', labels[1]] })}
               />
             </div>
             <button
@@ -399,12 +525,7 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
               title={tr('交换出发地和目的地', 'Swap origin and destination')}
               aria-label={tr('交换出发地和目的地', 'Swap origin and destination')}
               className="swap"
-              onClick={() => {
-                fromSet(to)
-                toSet(from)
-                setSticker(undefined)
-                setLabels([labels[1], labels[0]])
-              }}
+              onClick={() => patch({ from: to, to: from, sticker: undefined, labels: [labels[1], labels[0]] })}
             >
               <ArrowLeftRight />
             </button>
@@ -413,99 +534,99 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
               <PlaceField
                 value={to}
                 label={altLabel}
-                change={(v) => {
-                  toSet(v)
-                  setLabels([labels[0], ''])
-                  if (!isEdit) setSticker(undefined)
-                }}
+                change={(v) => patch({ to: v, labels: [labels[0], ''], sticker: isEdit ? sticker : undefined })}
               />
             </div>
           </>
         )}
       </div>
-      <div className="mode-top">
-        <b>{tr('交通方式', 'Travel mode')}</b>
-        {!track && !single && (
-          <label className="track-upload">
-            <Map />
-            {tr('导入 GPX', 'Import GPX')}
-            <input
-              className="sr"
-              type="file"
-              accept=".gpx,application/gpx+xml"
-              aria-label={tr('导入 GPX 轨迹', 'Import GPX track')}
-              onChange={(e) => {
-                if (e.target.files?.[0]) void gpx(e.target.files[0])
-                e.target.value = ''
-              }}
-            />
-          </label>
-        )}
-      </div>
-      {track && (
-        <div className="track-status">
-          <Mountain />
-          {track.illustrated
-            ? tr('示意路线 · 约 ', 'Approx. route · ')
-            : tr('已使用 GPX 轨迹 · ', 'GPX track · ')}
-          {formatDistance(track.km)}
-          <button className="subtle" onClick={() => setTrack(undefined)}>
-            <X />
-            {tr('移除轨迹', 'Remove track')}
-          </button>
-        </div>
-      )}
-      <div className="vehicles">
-        {transports.map((k) => (
-          <button key={k} aria-pressed={k === mode} onClick={() => chooseMode(k)}>
-            <img src={vehicle(k)} alt="" />
-            {modeLabel(k)}
-          </button>
-        ))}
-      </div>
-      {(mode === 'plane' || mode === 'train') && (
-        <div className="variant-row">
-          <label>
-            <input
-              type="checkbox"
-              checked={!!variant}
-              onChange={(e) =>
-                setVariant(e.target.checked ? (mode === 'train' ? 'starlight' : 'jet') : undefined)
-              }
-            />
-            {mode === 'train' ? tr('海岸星光号列车', 'Coast Starlight') : tr('红蓝客机', 'Red and blue jet')}
-          </label>
-          {mode === 'plane' && !track && (
-            <label>
-              <input
-                type="checkbox"
-                checked={returning}
-                onChange={(e) => {
-                  setReturning(e.target.checked)
-                  setSticker(undefined)
-                }}
-              />
-              {tr('途中折返', 'Turn back mid-flight')}
-            </label>
+      {!single && (
+        <>
+          <div className="mode-top">
+            <b>{tr('交通方式', 'Travel mode')}</b>
+            {!track && (
+              <label className="track-upload">
+                <Map />
+                {tr('导入 GPX', 'Import GPX')}
+                <input
+                  className="sr"
+                  type="file"
+                  disabled={busy}
+                  accept=".gpx,application/gpx+xml"
+                  aria-label={tr('导入 GPX 轨迹', 'Import GPX track')}
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) void gpx(e.target.files[0])
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          {track && (
+            <div className="track-status">
+              <Mountain />
+              {track.illustrated
+                ? tr('示意路线 · 约 ', 'Approx. route · ')
+                : tr('已使用 GPX 轨迹 · ', 'GPX track · ')}
+              {formatDistance(track.km)}
+              <button className="subtle" onClick={() => patch({ track: undefined })}>
+                <X />
+                {tr('移除轨迹', 'Remove track')}
+              </button>
+            </div>
           )}
-        </div>
-      )}
-      {returning && (
-        <p className="trail-tip">
-          {tr(
-            '先飞向折返点，再掉头飞回出发地。影片中会标明这是示意路线。',
-            'The flight turns around and returns to its origin. The video labels this as an approximate route.'
+          <div className="vehicles">
+            {routeModes.map((k) => (
+              <button key={k} aria-pressed={k === mode} onClick={() => chooseMode(k)}>
+                <img src={vehicle(k)} alt="" />
+                {modeLabel(k)}
+              </button>
+            ))}
+          </div>
+          {(mode === 'plane' || mode === 'train') && (
+            <div className="variant-row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!variant}
+                  onChange={(e) =>
+                    patch({ variant: e.target.checked ? (mode === 'train' ? 'starlight' : 'jet') : undefined })
+                  }
+                />
+                {mode === 'train'
+                  ? tr('海岸星光号列车', 'Coast Starlight')
+                  : tr('红蓝客机', 'Red and blue jet')}
+              </label>
+              {mode === 'plane' && !track && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={returning}
+                    onChange={(e) => patch({ returning: e.target.checked, sticker: undefined })}
+                  />
+                  {tr('途中折返', 'Turn back mid-flight')}
+                </label>
+              )}
+            </div>
           )}
-        </p>
-      )}
-      {['hike', 'bike', 'walk'].includes(mode) && !track && (
-        <p className="trail-tip">
-          <Footprints />
-          {tr(
-            '默认连线示意。导入运动记录的 GPX 文件，可以沿实际轨迹回放。',
-            'Import a GPX file to follow your actual track. Otherwise, the video shows an approximate route.'
+          {returning && (
+            <p className="trail-tip">
+              {tr(
+                '先飞向折返点，再掉头飞回出发地。影片中会标明这是示意路线。',
+                'The flight turns around and returns to its origin. The video labels this as an approximate route.'
+              )}
+            </p>
           )}
-        </p>
+          {['hike', 'bike', 'walk'].includes(mode) && !track && (
+            <p className="trail-tip">
+              <Footprints />
+              {tr(
+                '默认连线示意。导入运动记录的 GPX 文件，可以沿实际轨迹回放。',
+                'Import a GPX file to follow your actual track. Otherwise, the video shows an approximate route.'
+              )}
+            </p>
+          )}
+        </>
       )}
       <div className="extras">
         <button className="secondary art-button" onClick={() => setShowArt(true)}>
@@ -564,8 +685,12 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
       )}
       <input
         className="caption"
-        placeholder={tr('写一句旅途回忆，抵达时显示（可选）', 'Add an arrival caption (optional)')}
-        aria-label={tr('旅途回忆', 'Arrival caption')}
+        placeholder={
+          home
+            ? tr('写一句在家的回忆（可选）', 'Add a memory from home (optional)')
+            : tr('写一句旅途回忆，抵达时显示（可选）', 'Add an arrival caption (optional)')
+        }
+        aria-label={home ? tr('在家的回忆', 'Home caption') : tr('旅途回忆', 'Arrival caption')}
         maxLength={58}
         value={note}
         onChange={(e) => setNote(e.target.value)}
@@ -602,10 +727,10 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
                 <label key={n} className="field">
                   {n}
                   <input
-                    placeholder={i ? tr('例如「山顶」', 'e.g. Summit') : tr('例如「家」', 'e.g. Home')}
+                    placeholder={i && !home ? tr('例如「山顶」', 'e.g. Summit') : tr('例如「家」', 'e.g. Home')}
                     value={labels[i]}
                     maxLength={40}
-                    onChange={(e) => setLabels(labels.map((v, j) => (j === i ? e.target.value : v)))}
+                    onChange={(e) => patch({ labels: labels.map((v, j) => (j === i ? e.target.value : v)) })}
                   />
                 </label>
               )
@@ -620,12 +745,12 @@ export function LegDialog({ initial, mode: kind, close, save, replaceSample }: P
             />
           </label>
           <label className="field">
-            {tr('方式字幕', 'Travel mode caption')}
+            {single ? tr('类型字幕', 'Entry type caption') : tr('方式字幕', 'Travel mode caption')}
             <input
               placeholder={modeLabel(mode)}
               value={transportName}
               maxLength={22}
-              onChange={(e) => setTransportName(e.target.value)}
+              onChange={(e) => patch({ transportName: e.target.value })}
             />
           </label>
         </div>
@@ -638,9 +763,7 @@ type Draft = {
   id: string
   start: string
   end: string
-  from: LocationInput
-  to: LocationInput
-  mode: Mode | ''
+  entry: EntryDraft
   source: string
   hint?: string
 }
@@ -683,9 +806,11 @@ export function BulkDialog({
         id: uid(),
         start: l.start,
         end: l.end,
-        from: lookup(l.from),
-        to: lookup(l.to),
-        mode: l.missingMode ? '' : l.mode,
+        entry: {
+          from: lookup(l.from),
+          to: lookup(l.to || (isStationary(l.mode) ? l.from : '')),
+          mode: l.missingMode ? undefined : l.mode,
+        },
         source: l.source,
         hint: l.error,
       }))
@@ -695,13 +820,14 @@ export function BulkDialog({
   function submit() {
     const legs: Leg[] = []
     for (const d of drafts) {
-      const origin = d.mode === 'stay' ? d.to.place : d.from.place
-      const issue = validate(d.start, d.end, origin, d.to.place, d.mode === 'stay')
-      if (issue || !d.mode || d.hint) {
+      const { from, to, mode } = d.entry
+      const origin = isStationary(mode) ? to.place : from.place
+      const issue = validate(d.start, d.end, origin, to.place, mode)
+      if (issue || !mode || d.hint || !origin || !to.place) {
         const row = legs.length + 1
         const message =
           issue ||
-          (!d.mode
+          (!mode
             ? tr('请选择交通方式。', 'Choose a travel mode.')
             : tr('请修改或核对这段行程。', 'Review this trip before adding it.'))
         setError(tr('第 ' + row + ' 段 · ', 'Trip ' + row + ' · ') + message)
@@ -710,9 +836,9 @@ export function BulkDialog({
       }
       legs.push({
         id: d.id,
-        from: origin!,
-        to: d.to.place!,
-        mode: d.mode,
+        from: origin,
+        to: to.place,
+        mode,
         start: d.start,
         end: d.end,
         photos: [],
@@ -822,8 +948,8 @@ export function BulkDialog({
           </div>
           <p className="muted fine">
             {tr(
-              '可粘贴中英文行程或表格。按出发日期、结束日期、出发地、目的地、交通方式排列各列。仅在本机识别。',
-              'Paste English or Chinese text, or use spreadsheet columns in this order — start date, end date, origin, destination and travel mode. Trips are parsed on this device.'
+              '可粘贴中英文行程或表格。记录居住地可写「9 月 1 日 家在旧金山」。表格按开始日期、结束日期、出发地、目的地、交通方式排列。仅在本机识别。',
+              'Paste English or Chinese trips. For a home entry, try “Sep 1 Home in San Francisco”. For spreadsheets, use start date, end date, origin, destination and travel mode in that order. Trips are parsed on this device.'
             )}
           </p>
         </>
@@ -835,83 +961,105 @@ export function BulkDialog({
               'Check each date and place against your original text in gray. Search for any missing addresses.'
             )}
           </p>
-          {drafts.map((d, i) => (
-            <div id={'row-' + d.id} key={d.id} className="draft">
-              <div className="line">
-                <b>{i + 1}</b>
-                <span>{d.source}</span>
-                <button
-                  className="icon danger"
-                  aria-label={tr('移除第 ' + (i + 1) + ' 段', 'Remove trip ' + (i + 1))}
-                  onClick={() => {
-                    setError('')
-                    setDrafts(drafts.filter((row) => row !== d))
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-              <div className="date-grid">
-                <input
-                  aria-label={tr('出发日期', 'Start date')}
-                  type="date"
-                  value={d.start}
-                  onChange={(e) => update(d.id, { start: e.target.value })}
-                />
-                <input
-                  aria-label={tr('结束日期', 'End date')}
-                  type="date"
-                  value={d.end}
-                  onChange={(e) => update(d.id, { end: e.target.value })}
-                />
-                {d.mode !== 'stay' && (
-                  <PlaceField
-                    value={d.from}
-                    label={tr('出发地', 'From')}
-                    change={(from) => update(d.id, { from })}
-                    start
+          {drafts.map((d, i) => {
+            const { mode, from, to } = d.entry
+            const single = isStationary(mode)
+            const change = (fields: Partial<Entry>) => update(d.id, { entry: { ...d.entry, ...fields } })
+            return (
+              <div id={'row-' + d.id} key={d.id} className="draft">
+                <div className="line">
+                  <b>{i + 1}</b>
+                  <span>{d.source}</span>
+                  <button
+                    className="icon danger"
+                    aria-label={tr('移除第 ' + (i + 1) + ' 段', 'Remove trip ' + (i + 1))}
+                    onClick={() => {
+                      setError('')
+                      setDrafts(drafts.filter((row) => row !== d))
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+                <div className="draft-entry-kind">
+                  <RecordPicker
+                    mode={mode}
+                    select={(type) => update(d.id, { entry: switchEntry(d.entry, type) })}
                   />
-                )}
-                <PlaceField
-                  value={d.to}
-                  label={placeLabel(d.mode === 'stay')}
-                  change={(to) => update(d.id, { to })}
-                  start={d.mode === 'stay'}
-                />
-              </div>
-              <select
-                aria-label={tr('交通方式', 'Travel mode')}
-                value={d.mode}
-                onChange={(e) => update(d.id, { mode: e.target.value as Mode })}
-              >
-                <option value="">{tr('选择交通方式', 'Choose travel mode')}</option>
-                {transports.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {modeLabel(mode)}
-                  </option>
-                ))}
-              </select>
-              {d.hint && (
-                <div className="inline-warning">
-                  {d.hint}
-                  {d.mode && d.start && d.end && (
-                    <button className="subtle" onClick={() => update(d.id, {})}>
-                      {tr('确认无误', 'Looks right')}
-                    </button>
+                  {!single && (
+                    <select
+                      aria-label={tr('交通方式', 'Travel mode')}
+                      value={mode || ''}
+                      onChange={(e) => change({ mode: (e.target.value || undefined) as Mode | undefined })}
+                    >
+                      <option value="">{tr('选择交通方式', 'Choose travel mode')}</option>
+                      {routeModes.map((m) => (
+                        <option key={m} value={m}>
+                          {modeLabel(m)}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </div>
-              )}
-              {((!d.from.place && d.mode !== 'stay') || !d.to.place) && (
-                <div className="inline-warning">
-                  {d.mode === 'stay'
-                    ? tr('请点选打卡地点的匹配结果。', 'Select the check-in location.')
-                    : !d.from.place
-                      ? tr('请点选出发地的匹配结果。', 'Select the starting point.')
-                      : tr('请点选目的地的匹配结果。', 'Select the destination.')}
+                <div className={'date-grid' + (single ? ' single-place' : '')}>
+                  <input
+                    aria-label={startLabel(mode)}
+                    type="date"
+                    max="9999-12-31"
+                    value={d.start}
+                    onChange={(e) => update(d.id, { start: e.target.value })}
+                  />
+                  <input
+                    aria-label={tr('结束日期', 'End date')}
+                    type="date"
+                    min={d.start}
+                    max="9999-12-31"
+                    value={d.end}
+                    onChange={(e) => update(d.id, { end: e.target.value })}
+                  />
+                  {!single && (
+                    <PlaceField
+                      key="origin"
+                      value={from}
+                      label={tr('出发地', 'From')}
+                      change={(v) => change({ from: v })}
+                      start
+                    />
+                  )}
+                  <PlaceField
+                    key={recordType(mode)}
+                    value={to}
+                    label={placeLabel(mode)}
+                    placeholder={mode === 'home' ? tr('城市或区域', 'City or neighborhood') : undefined}
+                    change={(v) => change(single ? { from: v, to: v } : { to: v })}
+                    start={single}
+                  />
                 </div>
-              )}
-            </div>
-          ))}
+                {mode === 'home' && <HomeHint />}
+                {d.hint && (
+                  <div className="inline-warning">
+                    {d.hint}
+                    {mode && d.start && d.end && (
+                      <button className="subtle" onClick={() => update(d.id, {})}>
+                        {tr('确认无误', 'Looks right')}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {((!from.place && !single) || !to.place) && (
+                  <div className="inline-warning">
+                    {mode === 'home'
+                      ? tr('请点选居住地的匹配结果。', 'Select your home location.')
+                      : mode === 'stay'
+                        ? tr('请点选打卡地点的匹配结果。', 'Select the check-in location.')
+                        : !from.place
+                          ? tr('请点选出发地的匹配结果。', 'Select the starting point.')
+                          : tr('请点选目的地的匹配结果。', 'Select the destination.')}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </>
       )}
     </Dialog>

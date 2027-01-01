@@ -61,7 +61,7 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
   }, [width, height, withAudio])
   useEffect(() => {
     const ctx = preview.current?.getContext('2d')
-    if (ctx) film.draw(ctx, 0)
+    if (ctx) film.draw(ctx, 0, undefined, undefined, true)
   }, [film, result, language])
   useEffect(
     () => () => {
@@ -182,12 +182,7 @@ export function ExportDialog({ film, p, close, patch }: ExportProps) {
       ) : (
         <>
           <div className="export-preview">
-            <canvas
-              ref={preview}
-              width={film.w}
-              height={film.h}
-              aria-label={tr('首帧预览', 'First frame preview')}
-            />
+            <canvas ref={preview} width={film.w} height={film.h} aria-label={tr('封面预览', 'Cover preview')} />
           </div>
           {busy ? (
             <>
@@ -435,8 +430,14 @@ export function About({ close }: { close: () => void }) {
         </p>
         <p>
           {tr(
-            '只想标记一个地点时选「打卡」。想要飞机中途折返，选「飞机」再勾选「途中折返」，填写出发地和折返点。',
-            'Choose “Check-in” to mark a single place. For a flight that returned to its origin, choose “Flight”, select “Turn back mid-flight”, and enter the departure and turnaround points.'
+            '用「打卡」记录景点，用「家」标记居住地。填写城市或区域即可，两种记录都不增加里程。搬家后可以再添加一个家，点「···」里的「从家出发」接着安排行程。',
+            'Use “Check-in” for a visit or “Home” for where you live. A city or neighborhood is enough. Neither adds distance. When you move, add another home. Open its “···” menu and choose “Start from home” for your next trip.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '记录飞机中途折返时，选「路线」和「飞机」，再勾选「途中折返」，填写出发地和折返点。',
+            'For a flight that returned to its origin, choose “Route” and “Flight”, select “Turn back mid-flight”, and enter the departure and turnaround points.'
           )}
         </p>
         <p>
@@ -446,6 +447,12 @@ export function About({ close }: { close: () => void }) {
           )}
         </p>
         <h3>{tr('把旅程做成视频', 'Make a video')}</h3>
+        <p>
+          {tr(
+            '「画面」里的「保留已走路线」让前面的路线留在地图上。开启「片头全景」后，可用「弹出到访地贴纸」让入片地点按首次出现的顺序弹出。地点较多时会分组展示。点「从头播放」预览。',
+            'In “Style”, turn on “Keep past routes” to leave earlier paths on the map. With “Opening panorama” on, “Pop up visited places” shows each place once, in order of first appearance. Longer lists appear in groups. Select “Play from start” to preview.'
+          )}
+        </p>
         <p>
           {tr(
             '拖动地球可自由查看，播放时会回到自动镜头。拖动时间轴定位，空格播放或暂停，左右键跳转一秒。速度和画面比例也会应用到导出的视频。',

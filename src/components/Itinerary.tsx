@@ -27,6 +27,7 @@ import {
 import { vehicle, artFor } from '../assets'
 import {
   dateRange,
+  isStationary,
   legMileage,
   mileage,
   legHeading,
@@ -201,11 +202,13 @@ export function Itinerary({
         }}
       >
         {items.map((leg, i) => {
-          const reading = !leg.hidden && legMileage(leg)
+          const home = leg.mode === 'home'
+          const stationary = isStationary(leg.mode)
+          const reading = !leg.hidden && !stationary && legMileage(leg)
           const isActive = active?.id === leg.id
           const fromName = displayPlace(leg.from).name
           const toName = displayPlace(leg.to).name
-          const single = leg.mode === 'stay' || fromName === toName
+          const single = stationary || fromName === toName
           const open = options === leg.id
           return (
             <div
@@ -286,7 +289,13 @@ export function Itinerary({
                 <small>
                   <span>{leg.dateLabel || dateRange(leg, years.length > 1 && !p.year)}</span>
                   <i />
-                  <span>{leg.hidden ? tr('暂不入片', 'Excluded') : modeName(leg)}</span>
+                  <span>
+                    {leg.hidden
+                      ? home
+                        ? tr('家 · 暂不入片', 'Home · Excluded')
+                        : tr('暂不入片', 'Excluded')
+                      : modeName(leg)}
+                  </span>
                   {reading && (
                     <>
                       <i />
@@ -333,7 +342,7 @@ export function Itinerary({
                       </button>
                       <button onClick={() => act('after', leg)}>
                         <Plus />
-                        {tr('在后面加一站', 'Add a stop after this')}
+                        {home ? tr('从家出发', 'Start from home') : tr('在后面加一站', 'Add a stop after this')}
                       </button>
                       {!single && (
                         <button onClick={() => act('return', leg)}>
@@ -384,9 +393,9 @@ export function Itinerary({
             <img src={artFor('suitcase.webp')} alt="" />
             <h3>{tr('第一站，去哪里？', 'Where to first?')}</h3>
             <p>
-              {tr('填好起点、终点和日期，', 'Enter your route and dates,')}
+              {tr('记录一段路线、一次打卡，', 'Start with a route, a check-in,')}
               <br />
-              {tr('再选一种交通工具，就能预览。', 'then choose how you traveled.')}
+              {tr('或一个住过的地方。', 'or a place you’ve called home.')}
             </p>
           </div>
         )}

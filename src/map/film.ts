@@ -6,6 +6,7 @@ import {
   dateRange,
   displayTitle,
   dimensions,
+  isStationary,
   legMileage,
   mileage,
   legHeading,
@@ -40,7 +41,11 @@ import {
 import { homeView, routeMotion, sceneMotion, type View } from './motion'
 import { blossom, nightTrain } from './weather'
 import { paperGlobe } from './paper.js'
-import { mapRoutes, type Box } from './routes'
+import { mapRoutes } from './routes'
+import type { Box } from './placement'
+import { routeHistory } from './trails'
+import { introLayout, introStickers } from './intro'
+import { getLanguage } from '../i18n'
 
 export function sceneArt(items: Decorations[], clip?: Clip, seconds?: number) {
   const u = clip && seconds != null ? clamp((seconds - clip.start) / clip.length) : undefined
@@ -51,13 +56,13 @@ export function sceneArt(items: Decorations[], clip?: Clip, seconds?: number) {
 }
 
 function headingWidth(leg: Leg, p: Project, wide: boolean) {
-  if (leg.mode === 'stay' && p.showLabels) return 294
+  if (isStationary(leg.mode) && p.showLabels) return p.showDates && leg.start !== leg.end ? 436 : 294
   return wide ? (p.showDistance ? 528 : 444) : 590
 }
 
 function travelHeading(ctx: Ctx, leg: Leg, p: Project, w: number, h: number, top: number, alpha: number) {
   const wide = w / h > 1.32
-  const single = leg.mode === 'stay' && p.showLabels
+  const single = isStationary(leg.mode) && p.showLabels
   const length = headingWidth(leg, p, wide)
   const x = wide ? length * 0.5 + 31 : w * 0.5
   const reading = p.showDistance ? legMileage(leg) : ''
@@ -88,7 +93,7 @@ function travelHeading(ctx: Ctx, leg: Leg, p: Project, w: number, h: number, top
     lettering(ctx, unit, center, 23, 24, stub - 14, body, '#355b5a')
   }
   if (single) {
-    art(ctx, 'camera.webp', -length / 2 + 50, -1, 66, -7)
+    art(ctx, vehicleKey(leg) + '.webp', -length / 2 + 50, -1, 66, -7)
     lettering(ctx, details, 35, 1, 27, length - 102, body, '#486468')
   } else {
     lettering(ctx, legHeading(leg), -stub / 2, -18, 39, length - stub - 29)
@@ -110,6 +115,7 @@ function noteCard(ctx: Ctx, text: string, w: number, h: number, alpha: number, c
 
 function polaroid(ctx: Ctx, leg: Leg, w: number, h: number, progress: number, fade: number, anchor?: number) {
   const wide = w > h
+  const beside = isStationary(leg.mode) && !wide && h < 1000
   const tooLate = Math.floor(progress) >= leg.photos.length
   const i = Math.min(leg.photos.length - 1, Math.floor(progress))
   const file = loaded.get(leg.photos[i])
@@ -117,16 +123,17 @@ function polaroid(ctx: Ctx, leg: Leg, w: number, h: number, progress: number, fa
   const t = tooLate ? 1 : progress - i,
     scale = pop(t / 0.22)
   const opacity = ease(t / 0.16) * (i < leg.photos.length - 1 ? ease((1 - t) / 0.14) : 1)
-  const base = wide ? 375 : h < 1000 ? 349 : 438
+  const base = beside ? 326 : wide ? 375 : h < 1000 ? 349 : 438
   const aspect = file.naturalWidth / file.naturalHeight
-  const width = Math.min(base, base * aspect * 1.23),
+  const maxHeight = beside ? Math.min(base * 1.23, h - 348) : base * 1.23
+  const width = Math.min(base, maxHeight * aspect),
     height = width / aspect
   ctx.save()
   ctx.globalAlpha *= fade * opacity
   const left = wide && anchor !== undefined && anchor > w * 0.58
   ctx.translate(
-    wide ? w * (left ? 0.234 : 0.765) : w / 2,
-    wide ? h * 0.56 : Math.min(h * 0.678, h - height / 2 - 108)
+    beside ? w * 0.699 : wide ? w * (left ? 0.234 : 0.765) : w / 2,
+    beside ? h * 0.55 + 26 : wide ? h * 0.56 : Math.min(h * 0.678, h - height / 2 - 108)
   )
   ctx.scale(scale, scale)
   ctx.rotate((i % 2 === 0 ? 1 : -1) * 0.061)
@@ -174,7 +181,7 @@ function summary(ctx: Ctx, p: Project, t: Timeline, w: number, h: number, alpha:
   ctx.moveTo(-221, halfHeight - 110)
   ctx.lineTo(221, halfHeight - 110)
   ctx.stroke()
-  // One sticker per travel mode, without trip counts.
+  // One sticker per kind of journey or stop, without trip counts.
   const icons = Array.from(new Map(t.legs.map((l) => [l.mode, vehicleKey(l)])).values())
   const spacing = Math.min(104, 472 / icons.length)
   icons.forEach((icon, i) => {
@@ -196,16 +203,28 @@ export function createFilm(p: Project) {
     tall = h > w
   const size = wide ? 312 : tall ? 318 : 258
   const routes = t.legs.map((leg) => routeMotion(leg, w, h, size))
+  const pastRoutes = routeHistory(t.legs, routes)
   const coverY = wide ? 0.51 : tall ? 0.521 : 0.567
   type Backdrop = { key: string; canvas: HTMLCanvasElement; project: ReturnType<typeof paperGlobe> }
   const backdrops: Backdrop[] = []
-  function drawMap(ctx: Ctx, view: View, cx: number, cy: number, r: number, cache: boolean, seconds: number) {
+  const layouts = new Map<string, ReturnType<typeof introLayout>>()
+  function drawMap(
+    ctx: Ctx,
+    view: View,
+    cx: number,
+    cy: number,
+    r: number,
+    cache: boolean,
+    seconds: number,
+    completed: number
+  ) {
     const paint = (c: Ctx) => {
       c.fillStyle = palette.paper
       c.fillRect(0, 0, w, h)
       c.lineCap = c.lineJoin = 'round'
       if (view.zoom < 1.8) sky(c, w, h, seconds)
       const project = paperGlobe(c, view, cx, cy, r, palette)
+      pastRoutes(c, project, completed, palette.route)
       if (wide && view.zoom > 4.5) {
         const x = w - 116,
           y = 111
@@ -218,7 +237,8 @@ export function createFilm(p: Project) {
         c.fillStyle = paper
         c.fill()
         c.shadowColor = 'transparent'
-        paperGlobe(c, { lon: view.lon, lat: view.lat, zoom: 1 }, x, y, 70, palette)
+        const small = paperGlobe(c, { lon: view.lon, lat: view.lat, zoom: 1 }, x, y, 70, palette)
+        pastRoutes(c, small, completed, palette.route, true)
         c.lineWidth = 2.5
         c.strokeStyle = '#fffef5'
         c.beginPath()
@@ -231,7 +251,7 @@ export function createFilm(p: Project) {
       return project
     }
     if (!cache) return paint(ctx)
-    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width].join('/')
+    const key = [view.lon, view.lat, view.zoom, cx, cy, r, ctx.canvas.width, completed].join('/')
     const found = backdrops.find((b) => b.key === key)
     if (found) {
       ctx.drawImage(found.canvas, 0, 0, w, h)
@@ -247,7 +267,7 @@ export function createFilm(p: Project) {
     ctx.drawImage(canvas, 0, 0, w, h)
     return project
   }
-  function draw(ctx: Ctx, seconds: number, manual?: View, decorations = p.decorations) {
+  function draw(ctx: Ctx, seconds: number, manual?: View, decorations = p.decorations, poster = false) {
     const clip = clipAt(t, seconds)
     const state = sceneMotion(clip, seconds, home, routes, t, p.showPhotos)
     const { type, transition, fade, progress, photo } = state
@@ -265,8 +285,9 @@ export function createFilm(p: Project) {
     ctx.lineJoin = 'round'
     ctx.imageSmoothingQuality = 'high'
     const behind = !manual && state.dissolve
+    const completed = p.keepRoutes && clip && !cover ? clip.index : 0
     if (behind) {
-      drawMap(ctx, behind, w * 0.5, h * coverY, size * behind.zoom, true, seconds)
+      drawMap(ctx, behind, w * 0.5, h * coverY, size * behind.zoom, true, seconds, completed)
       ctx.globalAlpha = transition
     }
     const project = drawMap(
@@ -276,7 +297,8 @@ export function createFilm(p: Project) {
       cy,
       radius,
       !manual && !cover && (transition === 1 || (!!behind && !end)),
-      seconds
+      seconds,
+      completed
     )
     ctx.globalAlpha = 1
     if (clip?.leg?.effect === 'night') nightTrain(ctx, w, h, state.u, seconds, fade)
@@ -311,28 +333,43 @@ export function createFilm(p: Project) {
       const length = headingWidth(clip.leg, p, wide)
       boxes.push({ x: wide ? length / 2 + 31 : w / 2, y: top, w: length, h: 123 })
     }
-    const hits = mapRoutes({
-      ctx,
-      project,
-      p,
-      legs: t.legs,
-      routes,
-      w,
-      h,
-      cx,
-      cy,
-      radius,
-      zoom: view.zoom,
-      index: clip?.leg ? clip.index : -1,
-      time: seconds,
-      progress,
-      transition,
-      fade,
-      color: palette.route,
-      cover,
-      manual: !!manual,
-      boxes,
-    })
+    const page = cover && t.pages[state.pageIndex]
+    const pageTime = poster && seconds === 0 ? 0.8 : state.pageTime
+    function drawIntro() {
+      if (!page || (!pageTime && state.pageIndex > 0)) return []
+      const key = getLanguage() + state.pageIndex
+      let pins = manual ? undefined : layouts.get(key)
+      if (!pins) {
+        pins = introLayout(ctx, page.visits, project, boxes, w, h, p.showLabels)
+        if (!manual) layouts.set(key, pins)
+      }
+      return introStickers(ctx, pins, pageTime, palette.route)
+    }
+    const hits = page
+      ? drawIntro()
+      : mapRoutes({
+          ctx,
+          project,
+          p,
+          legs: t.legs,
+          routes,
+          w,
+          h,
+          cx,
+          cy,
+          radius,
+          zoom: view.zoom,
+          index: clip?.leg ? clip.index : -1,
+          time: seconds,
+          album: state.album,
+          progress,
+          transition,
+          fade,
+          color: palette.route,
+          cover,
+          manual: !!manual,
+          boxes,
+        })
     if (cover) {
       ctx.save()
       ctx.globalAlpha *= fade

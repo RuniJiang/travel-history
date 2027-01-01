@@ -1,5 +1,5 @@
 import places from '../data/destinations.json'
-import { modeLabel, modes, transports, type Project } from './model'
+import { isStationary, modeLabel, modes, transports, type Leg, type Project } from './model'
 import { tr } from './i18n'
 import { indexSticker } from './stickerNames'
 import suitcase from './art/case.svg'
@@ -38,6 +38,7 @@ const extras = [
   ['los-angeles', '棕榈海岸', '洛杉矶', '美国'],
   ['singapore', '鱼尾狮', '新加坡', '新加坡'],
   ['suitcase', '行李箱', '出发', '旅行'],
+  ['home', '家', '居住地', '旅行'],
   ['space-needle', '樱花与太空针塔', '太空针塔', '西雅图'],
   ['great-wheel', '摩天轮', '西雅图摩天轮', '美国'],
   ['sakura', '樱花', '樱花', '自然'],
@@ -63,8 +64,8 @@ const extras = [
 export const stickers = [...extras, ...landmarks].filter((a) => assets[a.art])
 
 // Keep the map's source data intact. Only the picker includes transport icons,
-// and the ferry and camera already have entries in the extras catalog.
-const vehicles = transports.filter((mode) => mode !== 'stay' && mode !== 'ferry')
+// and the ferry, home and camera already have entries in the extras catalog.
+const vehicles = transports.filter((mode) => !isStationary(mode) && mode !== 'ferry')
 const modeByArt = new Map(vehicles.map((mode) => [mode + '.webp', mode]))
 export const stickerChoices = [
   ...stickers,
@@ -86,6 +87,8 @@ export const artFor = (s?: string) =>
 export const vehicle = (mode: string) => assets[(mode === 'stay' ? 'camera' : mode) + '.webp'] || suitcase
 export const stickerFor = (place: { sticker?: string; name: string }) =>
   place.sticker ?? extras.find((a) => a.place === place.name)?.art
+export const legSticker = (leg: Pick<Leg, 'mode' | 'sticker' | 'to'>) =>
+  leg.sticker ?? (leg.mode === 'home' ? 'home.webp' : stickerFor(leg.to))
 export const loaded = new Map<string, HTMLImageElement>()
 const loading = new Map<string, Promise<void>>()
 function load(key: string) {

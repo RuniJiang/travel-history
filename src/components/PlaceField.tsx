@@ -21,12 +21,14 @@ export function PlaceField({
   change,
   start = false,
   compact = false,
+  placeholder,
 }: {
   value: LocationInput
   label: string
   change: (input: LocationInput) => void
   start?: boolean
   compact?: boolean
+  placeholder?: string
 }) {
   const [open, toggle] = useState(false)
   const [active, setActive] = useState(-1)
@@ -128,7 +130,7 @@ export function PlaceField({
           aria-activedescendant={active >= 0 ? id + '-' + active : undefined}
           ref={field}
           value={value.text}
-          placeholder={tr('城市、机场或详细地址', 'City, airport or address')}
+          placeholder={placeholder ?? tr('城市、机场或详细地址', 'City, airport or address')}
           onFocus={(e) => {
             toggle(true)
             e.currentTarget.select()

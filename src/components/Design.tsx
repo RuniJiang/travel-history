@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronLeft, ImagePlus, Music2, Search, Trash2, Upload, Volume2, X } from 'lucide-react'
+import { Check, ChevronLeft, ImagePlus, Music2, Play, Search, Trash2, Upload, Volume2, X } from 'lucide-react'
 import { artFor, stickerChoices, stickerName, vehicle } from '../assets'
 import { getLanguage, tr } from '../i18n'
 import { palettes, type Clip, type Decorations, type Project, type Theme } from '../model'
@@ -295,7 +295,7 @@ function Slider({
   )
 }
 
-export function StylePanel({ p, patch }: PanelProps) {
+export function StylePanel({ p, patch, replay }: PanelProps & { replay?: () => void }) {
   const paletteNames: Record<Theme, string> = {
     lagoon: 'Sea Salt',
     original: 'Original',
@@ -304,7 +304,6 @@ export function StylePanel({ p, patch }: PanelProps) {
     lilac: 'Blueberry',
   }
   const toggles = [
-    ['intro', tr('片头全景', 'Opening panorama')],
     ['outro', tr('片尾回顾', 'Closing recap')],
     ['showWishes', tr('地图上的地点插画', 'Landmark illustrations')],
     ['showLabels', tr('地点名称', 'Place names')],
@@ -337,7 +336,39 @@ export function StylePanel({ p, patch }: PanelProps) {
           )
         })}
       </div>
-      <h2>{tr('动画与内容', 'Animation and content')}</h2>
+      <div className="setting-title">
+        <h2>{tr('动画与内容', 'Animation')}</h2>
+        {replay && (
+          <button className="play-start" onClick={replay}>
+            <Play />
+            {tr('从头播放', 'Play from start')}
+          </button>
+        )}
+      </div>
+      <div className="toggles">
+        <Toggle
+          label={tr('保留已走路线', 'Keep past routes')}
+          checked={p.keepRoutes}
+          onChange={(keepRoutes) => patch({ keepRoutes })}
+        />
+        <Toggle
+          label={tr('片头全景', 'Opening panorama')}
+          checked={p.intro}
+          onChange={(intro) => patch({ intro })}
+        />
+        {p.intro && (
+          <div className="intro-option">
+            <Toggle
+              label={tr('弹出到访地贴纸', 'Pop up visited places')}
+              checked={p.introStickers}
+              onChange={(introStickers) => patch({ introStickers })}
+            />
+          </div>
+        )}
+        {toggles.map(([k, title]) => (
+          <Toggle key={k} label={title} checked={p[k]} onChange={(v) => patch({ [k]: v })} />
+        ))}
+      </div>
       <Slider
         label={tr('交通工具', 'Vehicle size')}
         min={0}
@@ -347,11 +378,6 @@ export function StylePanel({ p, patch }: PanelProps) {
         change={(s) => patch({ vehicleSize: s / 100 })}
         unit="%"
       />
-      <div className="toggles">
-        {toggles.map(([k, title]) => (
-          <Toggle key={k} label={title} checked={p[k]} onChange={(v) => patch({ [k]: v })} />
-        ))}
-      </div>
     </div>
   )
 }

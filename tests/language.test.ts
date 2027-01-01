@@ -95,6 +95,7 @@ test('Switching languages updates built-in names and captions without mutating a
     'Hike',
     'Walk',
     'Check-in',
+    'Home',
     'UFO',
   ])
   setLanguage('zh')

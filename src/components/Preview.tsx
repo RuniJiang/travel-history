@@ -32,7 +32,7 @@ import {
   type Project,
   type Ratio,
 } from '../model'
-import { artFor, stickerFor, vehicle } from '../assets'
+import { artFor, legSticker, vehicle } from '../assets'
 import { displayPlace } from '../geo'
 import { getLanguage, tr } from '../i18n'
 import { sceneArt, type Film } from '../map/film'
@@ -95,8 +95,10 @@ export function Preview({
     const ctx = c.getContext('2d', { alpha: false })
     if (!ready || !ctx) return
     const items = dragged ? p.decorations.map((x) => (x.id === dragged.id ? dragged : x)) : p.decorations
-    frame.current = film.draw(ctx, time, manual, items)
-  }, [ready, time, manual, film, dragged, p.decorations, language])
+    // The resting cover shows the finished sticker arrangement. Playback
+    // and video encoding both start with the actual first animation frame.
+    frame.current = film.draw(ctx, time, manual, items, !playing && time === 0)
+  }, [ready, time, playing, manual, film, dragged, p.decorations, language])
   function xy(e: PointerEvent<HTMLCanvasElement>) {
     const b = e.currentTarget.getBoundingClientRect()
     return [((e.clientX - b.left) * w) / b.width, ((e.clientY - b.top) * h) / b.height]
@@ -361,7 +363,7 @@ function segmentView(clip: Clip) {
       src: artFor(intro ? 'suitcase.webp' : 'camera.webp'),
     }
   }
-  const pic = leg.sticker || stickerFor(leg.to)
+  const pic = legSticker(leg)
   return { clip, name: displayPlace(leg.to).name, src: pic ? artFor(pic) : vehicle(leg.mode) }
 }
 

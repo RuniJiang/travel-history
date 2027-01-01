@@ -1,6 +1,7 @@
 import { geoDistance, geoInterpolate, geoOrthographic } from 'd3-geo'
-import { clamp, coords, type Leg, type Clip, type Timeline } from '../model'
-const radians = Math.PI / 180
+import { clamp, coords, isStationary, visitedPlaces, type Leg, type Clip, type Timeline } from '../model'
+import { overview } from './overview'
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const ease = (v: number) => {
   const t = clamp(v)
@@ -26,33 +27,23 @@ export interface Motion {
 }
 
 export function homeView(legs: Leg[]): View {
-  // Average in 3D, not longitude. A route over the Pacific should face the date line.
-  if (!legs.length) return { lon: 114, lat: 28, zoom: 1 }
-  const points = [...new Map(legs.flatMap((l) => [l.from, l.to]).map((p) => [coords(p).join(','), p])).values()]
-  let x = 0,
-    y = 0,
-    z = 0
-  for (const p of points) {
-    x += Math.cos(p.lat * radians) * Math.cos(p.lon * radians)
-    y += Math.cos(p.lat * radians) * Math.sin(p.lon * radians)
-    z += Math.sin(p.lat * radians)
-  }
-  let center: Point =
-    Math.hypot(x, y, z) > 0.01
-      ? [Math.atan2(y, x) / radians, Math.atan2(z, Math.hypot(x, y)) / radians]
-      : coords(points[0])
-  // Pull the farthest endpoints inside the horizon when possible.
-  for (let i = 0; i < 8; i++) {
-    const target = points
-      .map((p) => ({ point: coords(p), distance: geoDistance(center, coords(p)) }))
-      .sort((a, b) => b.distance - a.distance)[0]
-    if (target.distance <= 1.1) break
-    center = geoInterpolate(center, target.point)(0.52 * (1 - 1.1 / target.distance))
-  }
-  return { lon: center[0], lat: center[1], zoom: 1 }
+  return overview(visitedPlaces(legs).map((v) => v.place))
 }
 
 export function routeMotion(leg: Leg, w = 1280, h = 720, size = 312): Motion {
+  if (isStationary(leg.mode)) {
+    // A home or a check-in is a single stop, even if a former route had a track.
+    const point = coords(leg.to)
+    return {
+      view: { lon: leg.to.lon, lat: leg.to.lat, zoom: 24 },
+      path: () => point,
+      distance: 0,
+      track: false,
+      breaks: [],
+      samples: 1,
+      loop: false,
+    }
+  }
   const from = coords(leg.from),
     to = coords(leg.to)
   const arc = geoInterpolate(from, to)
@@ -96,7 +87,7 @@ export function routeMotion(leg: Leg, w = 1280, h = 720, size = 312): Motion {
   const dy = Math.max(1e-10, ...projected.map((p) => Math.abs(p[1])))
   const wide = w / h > 1.32
   const desired = Math.min((w * (wide ? 0.249 : 0.234)) / dx, (h * (wide ? 0.203 : 0.204)) / dy)
-  const zoom = leg.mode === 'stay' ? 24 : clamp(desired / size, 0.98, 1500000)
+  const zoom = clamp(desired / size, 0.98, 1500000)
   const samples = leg.track ? clamp(points.length * 4, 180, 1350) : 80
   return {
     view: { lon: focus[0], lat: focus[1], zoom },
@@ -143,14 +134,17 @@ export function sceneMotion(
   let progress = 0,
     fade = 1,
     transition = 1,
+    album = 0,
     photo = -1
   let dissolve: View | undefined
+  let pageTime = 0,
+    pageIndex = 0
   const type = clip?.kind ?? 'intro'
   if (clip?.leg) {
     const route = routes[clip.index]
     const factor = photos ? (clip.leg.photos.length * 1.8 + clip.leg.seconds) / clip.leg.seconds : 1
     const move = u * factor
-    const previous = routes[clip.index - 1]?.view ?? home
+    const previous = routes[clip.index - 1]?.view ?? timeline.pages.at(-1)?.view ?? home
     const first = clip === timeline.clips[0]
     const change = clamp(0.86 / clip.leg.seconds, 0.135, 0.255)
     transition = first ? 1 : ease(move / change)
@@ -164,9 +158,20 @@ export function sceneMotion(
       if (transition < 1) dissolve = previous
     } else view = cameraMove(previous, target, transition)
     photo = factor > 1 && move > 0.9 ? ((move - 0.9) * clip.leg.seconds) / 1.8 : -1
+    if (factor > 1 && isStationary(clip.leg.mode)) album = ease(((move - 0.9) * clip.leg.seconds + 0.25) / 0.42)
     fade =
       (first ? 1 : ease(move / (change * 0.87))) *
       (clip === timeline.clips.at(-1) ? 1 : ease(((1 - u) * factor) / 0.088))
+  } else if (type === 'intro' && timeline.pages.length) {
+    const position = u * timeline.pages.length
+    pageIndex = Math.min(timeline.pages.length - 1, Math.floor(position))
+    const current = timeline.pages[pageIndex]
+    const previous = timeline.pages[pageIndex - 1]
+    const local = position - pageIndex
+    const pan = previous ? 0.2 : 0
+    view = previous ? cameraMove(previous.view, current.view, ease(local / pan)) : current.view
+    pageTime = clamp((local - pan) / (1 - pan))
+    if (pageIndex === timeline.pages.length - 1) fade = ease((1 - pageTime) / 0.17)
   } else if (clip && type === 'intro') {
     const drift = 2.45 * Math.sin(Math.PI * u)
     view = { ...home, lon: home.lon + drift, zoom: 1 + 0.026 * Math.sin(Math.PI * u) }
@@ -180,7 +185,7 @@ export function sceneMotion(
     } else view = cameraMove(prev, home, transition)
     fade = ease((u - 0.1) / 0.25)
   }
-  return { view, progress, transition, type, u, fade, photo, dissolve }
+  return { view, progress, transition, type, u, fade, photo, album, dissolve, pageTime, pageIndex }
 }
 
 export function screenPath(route: Motion, project: Projector, flight: boolean) {

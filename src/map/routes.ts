@@ -1,8 +1,10 @@
 import { displayPlace } from '../geo'
-import { stickerFor, wishes } from '../assets'
-import { clamp, coords, vehicleKey, type Leg, type Place, type Project } from '../model'
+import { legSticker, stickerFor, wishes } from '../assets'
+import { clamp, coords, isStationary, vehicleKey, type Leg, type Place, type Project } from '../model'
 import { art, ease, fitText, flare, ink, card, lettering, paper, pop, type Ctx } from './ink'
 import { screenPath, type Motion, type Projector } from './motion'
+import { trail } from './trails'
+import { overlaps, type Box } from './placement'
 
 type RoutePath = ReturnType<typeof screenPath>
 interface Stop {
@@ -12,13 +14,9 @@ interface Stop {
   side: number
   highlight: number
 }
-export type Box = { x: number; y: number; w: number; h: number }
-export type MapHit = Box & { place: Place; art?: string }
+export type MapHit = Box & { place: Place; art?: string; arrival?: Leg }
 
-function overlaps(a: Box, b: Box, margin: number) {
-  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + margin && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + margin
-}
-function dot(ctx: Ctx, x: number, y: number, color: string) {
+export function dot(ctx: Ctx, x: number, y: number, color: string) {
   ctx.beginPath()
   ctx.arc(x, y, 8.1, 0, Math.PI * 2)
   ctx.fillStyle = color
@@ -26,43 +24,6 @@ function dot(ctx: Ctx, x: number, y: number, color: string) {
   ctx.lineWidth = 3.5
   ctx.strokeStyle = '#fffef5'
   ctx.stroke()
-}
-function trail(
-  ctx: Ctx,
-  path: RoutePath,
-  amount: number,
-  color: string,
-  faint: boolean,
-  route: Motion,
-  simplified = false
-) {
-  const resolution = simplified ? 46 : route.samples
-  ctx.save()
-  ctx.beginPath()
-  let first = true
-  for (let j = 0; j <= Math.ceil(resolution * amount); j++) {
-    const op = path(Math.min(j / resolution, amount))
-    if (!op) {
-      first = true
-      continue
-    }
-    if (
-      first ||
-      (j > 0 && route.breaks.some((b) => b >= (j - 1) / resolution && b < Math.min(j / resolution, amount)))
-    )
-      ctx.moveTo(op[0], op[1])
-    else ctx.lineTo(op[0], op[1])
-    first = false
-  }
-  if (faint) ctx.globalAlpha *= 0.5
-  if (!route.track || simplified) ctx.setLineDash(faint ? [3, 11] : [10, 11])
-  ctx.strokeStyle = '#fffdf4'
-  ctx.lineWidth = faint ? 6 : 8.2
-  ctx.stroke()
-  ctx.strokeStyle = color
-  ctx.lineWidth = faint ? 3.3 : 4.9
-  ctx.stroke()
-  ctx.restore()
 }
 function actor(ctx: Ctx, leg: Leg, path: RoutePath, t: number, size: number, time: number) {
   const pos = path(t)
@@ -281,6 +242,7 @@ export interface MapParams {
   zoom: number
   index: number
   time: number
+  album: number
   progress: number
   transition: number
   fade: number
@@ -291,17 +253,23 @@ export interface MapParams {
 }
 
 function postcard(m: MapParams, leg: Leg, hits: MapHit[]) {
-  const { ctx, w, h, progress, project, color, p, boxes } = m
+  const { ctx, w, h, progress, project, color, p, boxes, album } = m
   const pos = project(coords(leg.to))
   if (!pos) return
-  const [x, y] = pos
-  const img = leg.sticker ?? stickerFor(leg.to) ?? 'camera.webp'
-  const scale = 0.89 + 0.11 * pop(progress / 0.45)
-  const size = (h > w ? 268 : 227) * scale
+  // Slide the stop sticker alongside a photo, or stack it above on 9:16.
+  const beside = w <= h && h < 1000
+  const x = pos[0] - album * w * (beside ? 0.282 : w > h ? 0.095 : 0)
+  const y = pos[1] - album * h * (h >= 1000 ? 0.228 : 0)
+  const img = legSticker(leg) ?? 'camera.webp'
+  const home = leg.mode === 'home'
+  const bounce = pop(progress / 0.45)
+  const scale = home ? 0.78 + 0.22 * bounce : 0.89 + 0.11 * bounce
+  const normal = h > w ? 268 : 227
+  const size = (normal + album * ((beside ? 172 : h >= 1000 ? 218 : normal) - normal)) * scale
   const label = displayPlace(leg.to).name
   ctx.save()
   ctx.translate(x, y)
-  ctx.rotate(-0.046)
+  ctx.rotate(home ? -0.085 + 0.07 * bounce : -0.046)
   if (img) {
     art(ctx, img, 0, -22, size)
     flare(ctx, -size * 0.56, -size * 0.31, 14)
@@ -311,7 +279,10 @@ function postcard(m: MapParams, leg: Leg, hits: MapHit[]) {
   } else dot(ctx, 0, 0, color)
   if (p.showLabels) {
     ctx.font = '700 36px Caveat,Journal,sans-serif'
-    const width = Math.min(w * 0.65, Math.max(161, ctx.measureText(label).width + 47))
+    const width = Math.min(
+      w * (0.65 - (beside ? 0.3 * album : 0)),
+      Math.max(161, ctx.measureText(label).width + 47)
+    )
     const tagY = img ? size * 0.51 : 52
     card(ctx, -width / 2, tagY - 27, width, 54, 18, paper, ink, 2.5)
     lettering(ctx, label, 0, tagY, 36, width - 35)
@@ -347,7 +318,8 @@ export function mapRoutes(m: MapParams) {
   const overview = index < 0
   let vehicle: { leg: Leg; path: RoutePath; t: number; size: number; span: number } | undefined
   const appearance = overview || manual ? fade : fade * ease((transition - 0.74) / 0.26)
-  if (!appearance) return hits
+  if (!appearance && !(p.keepRoutes && !overview && progress)) return hits
+  const baseAlpha = ctx.globalAlpha
   ctx.save()
   ctx.globalAlpha *= appearance
   const add = (place: Place, pos: number[] | null, side: number, highlight: number, sticker?: string) => {
@@ -356,10 +328,15 @@ export function mapRoutes(m: MapParams) {
     const img = sticker === '' ? undefined : sticker || stickerFor(place)
     stops.push({ p: place, pos, side, highlight, sticker: img })
   }
-  // Major routes go first on the cover, so a nearby sightseeing stop cannot
-  // take the only free label slot from the city at the end of a long flight.
+  // In the classic overview, reserve the first labels for homes and major routes.
   const order = overview
-    ? routes.map((_, i) => i).sort((a, b) => routes[b].distance - routes[a].distance)
+    ? routes
+        .map((_, i) => i)
+        .sort(
+          (a, b) =>
+            Number(legs[b].mode === 'home') - Number(legs[a].mode === 'home') ||
+            routes[b].distance - routes[a].distance
+        )
     : [index]
   const seen = new Set<string>()
   for (const i of order) {
@@ -368,6 +345,10 @@ export function mapRoutes(m: MapParams) {
     const flight = leg.mode === 'plane' || leg.mode === 'ufo'
     const path = screenPath(route, project, flight)
     if (overview) {
+      if (isStationary(leg.mode)) {
+        add(leg.to, project(coords(leg.to)), 0, 1, legSticker(leg))
+        continue
+      }
       const start = project(coords(leg.from)),
         end = project(coords(leg.to))
       const span = start && end ? Math.hypot(start[0] - end[0], start[1] - end[1]) : 0
@@ -375,7 +356,7 @@ export function mapRoutes(m: MapParams) {
         .map((p) => p.lon.toFixed(1) + '|' + p.lat.toFixed(1))
         .sort()
         .join('/')
-      if ((!start || !end || span > 10 || route.loop) && !seen.has(key)) {
+      if ((cover || !p.keepRoutes) && (!start || !end || span > 10 || route.loop) && !seen.has(key)) {
         trail(ctx, path, 1, color, false, route, true)
         seen.add(key)
       }
@@ -390,19 +371,31 @@ export function mapRoutes(m: MapParams) {
       ) {
         vehicle = { leg, path, t: 0.37 + 0.26 * ease(time / 2.5), size: 112, span }
       }
-    } else if (leg.mode === 'stay') {
+    } else if (isStationary(leg.mode)) {
       postcard(m, leg, hits)
     } else {
-      trail(ctx, path, 1, '#577d83', true, route, leg.track?.illustrated)
+      if (appearance) trail(ctx, path, 1, '#577d83', true, route, leg.track?.illustrated)
+      // Leave the ink on the map while the actor and labels fade. It joins
+      // the cached history on the cut, including during a camera dissolve.
+      ctx.save()
+      if (p.keepRoutes) ctx.globalAlpha = baseAlpha
       trail(ctx, path, progress, color, false, route, leg.track?.illustrated)
+      ctx.restore()
       const leftward = (path(0)?.[0] ?? 0) >= (path(1)?.[0] ?? 0)
       if (!route.loop) {
+        const previous = legs[i - 1]
+        const fromHome =
+          previous?.mode === 'home' && previous.to.lat === leg.from.lat && previous.to.lon === leg.from.lon
         add(
           leg.from,
           path(0),
           leftward ? 1 : -1,
           1,
-          legs[i - 1]?.to.name === leg.from.name && !leg.from.sticker ? legs[i - 1]?.sticker : undefined
+          fromHome
+            ? legSticker(previous)
+            : previous?.to.name === leg.from.name && !leg.from.sticker
+              ? previous.sticker
+              : undefined
         )
       }
       add(leg.to, path(1), leftward ? -1 : 1, 0.84 + 0.16 * pop((progress - 0.79) / 0.21), leg.sticker)

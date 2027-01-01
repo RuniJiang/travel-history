@@ -35,7 +35,7 @@ test('Chinese dates, short ranges and inline transport become editable ISO legs'
 })
 
 test('transport tokens match all modes, keeping hiking separate from walking', () => {
-  const examples: Record<Mode, string[]> = {
+  const examples: Record<Exclude<Mode, 'home'>, string[]> = {
     plane: ['飞机', 'flight', 'by air', '🛫', '航班 CA123'],
     bullet: ['新干线', '动车组', 'high-speed rail', 'bullet train', '🚅'],
     train: ['火车', '地铁', 'train', 'rail', '🚂'],
@@ -241,4 +241,96 @@ test('English validation flags unknown travel modes independently from translate
   }
   const [unknown] = parseItinerary('Sep 3 from Denver to Santa Fe by rocket', 2026)
   assert.deepEqual([unknown.from, unknown.to], ['Denver', 'Santa Fe'])
+})
+
+test('Chinese home markers set both endpoints to the same residence', () => {
+  for (const phrase of [
+    '家 云帆镇',
+    '住在云帆镇',
+    '家在云帆镇',
+    '云帆镇 家',
+    '居住地：云帆镇',
+    '云帆镇 居住地',
+    '🏡 云帆镇',
+  ]) {
+    check('8月2日 ' + phrase, '云帆镇', '云帆镇', 'home', '2026-08-02')
+  }
+  check('八月三日搬到星河屿', '星河屿', '星河屿', 'home', '2026-08-03')
+  check('8月3日到8月7日 我住在星河屿', '星河屿', '星河屿', 'home', '2026-08-03', '2026-08-07')
+  assert.match(parseItinerary('8月2日 家', 2026)[0].error ?? '', /居住地/)
+})
+
+test('English home phrases use a complete place name, including multi-word names', () => {
+  setLanguage('en')
+  for (const phrase of [
+    'Home in Cloudwick Bay',
+    'Cloudwick Bay Home',
+    'HOME AT Cloudwick Bay',
+    'My home in Cloudwick Bay',
+    'Moved to Cloudwick Bay',
+  ]) {
+    check('Aug 2 ' + phrase, 'Cloudwick Bay', 'Cloudwick Bay', 'home', '2026-08-02')
+  }
+  check('Aug 3–7 I moved to Dawnshore', 'Dawnshore', 'Dawnshore', 'home', '2026-08-03', '2026-08-07')
+  for (const address of ['123 Dawnshore Drive', '12 May Road', '45 Willowcloud Walk']) {
+    check('Aug 3 Home at ' + address, address, address, 'home', '2026-08-03')
+  }
+  assert.match(parseItinerary('Aug 2 Home in', 2026)[0].error ?? '', /home location/)
+})
+
+test('Home spreadsheet rows accept one place, including quoted addresses and either empty endpoint', () => {
+  check('8/2,星河屿,家', '星河屿', '星河屿', 'home', '2026-08-02')
+  check(
+    '8/2,,"1 Moonbeam Way, Cloudwick Bay",,Home',
+    '1 Moonbeam Way, Cloudwick Bay',
+    '1 Moonbeam Way, Cloudwick Bay',
+    'home',
+    '2026-08-02'
+  )
+  check('8/2,,,星河屿,居住地', '星河屿', '星河屿', 'home', '2026-08-02')
+  check('8/2,,Cloudwick Bay,Home', 'Cloudwick Bay', 'Cloudwick Bay', 'home', '2026-08-02')
+  check('8/2;8/5;Cloudwick Bay;Home', 'Cloudwick Bay', 'Cloudwick Bay', 'home', '2026-08-02', '2026-08-05')
+  check('8/2\t8/5\t星河屿\t\t家', '星河屿', '星河屿', 'home', '2026-08-02', '2026-08-05')
+  const rows = parseItinerary('Date,Place,Mode\n8/2,"Cloudwick Bay, North",Home\n8/3,Dawnshore,home', 2026)
+  assert.deepEqual(
+    rows.map(({ from, to, mode }) => [from, to, mode]),
+    [
+      ['Cloudwick Bay, North', 'Cloudwick Bay, North', 'home'],
+      ['Dawnshore', 'Dawnshore', 'home'],
+    ]
+  )
+  assert.ok(rows.every((row) => !row.error))
+  assert.match(parseItinerary('8/2,云帆镇,星河屿,家', 2026)[0].error ?? '', /一个地点/)
+})
+
+test('Home words in routes and check-ins retain the full original place', () => {
+  check('8月2日 从国家公园到张家界 自驾', '国家公园', '张家界', 'car', '2026-08-02')
+  check('8月2日 从家到云帆镇坐巴士', '家', '云帆镇', 'bus', '2026-08-02')
+  check('8月2日 云帆镇到家 高铁', '云帆镇', '家', 'bullet', '2026-08-02')
+  check('8月2日 家 飞机 云帆镇', '家', '云帆镇', 'plane', '2026-08-02')
+  check('8月2日 云帆镇 巴士 家', '云帆镇', '家', 'bus', '2026-08-02')
+  check('8月2日 张家界 打卡', '张家界', '张家界', 'stay', '2026-08-02')
+  check('8月2日 国家公园 打卡', '国家公园', '国家公园', 'stay', '2026-08-02')
+  check('Aug 2 Home Park to Dawnshore by train', 'Home Park', 'Dawnshore', 'train', '2026-08-02')
+  check('Aug 2 Homewood to Homestead by car', 'Homewood', 'Homestead', 'car', '2026-08-02')
+  check('Aug 2 from Home to Dawnshore by bike', 'Home', 'Dawnshore', 'bike', '2026-08-02')
+  check('Aug 2 Dawnshore to Home by bus', 'Dawnshore', 'Home', 'bus', '2026-08-02')
+  check('Aug 2 Dawnshore Train Home', 'Dawnshore', 'Home', 'train', '2026-08-02')
+  check('Aug 2 Visit Harbor Home', 'Harbor Home', 'Harbor Home', 'stay', '2026-08-02')
+  check('Aug 2 Home Depot Check-in', 'Home Depot', 'Home Depot', 'stay', '2026-08-02')
+  check('8/2,Home Park,Dawnshore,train', 'Home Park', 'Dawnshore', 'train', '2026-08-02')
+  for (const place of [
+    '张家界',
+    '国家公园',
+    '家园新镇',
+    'Home Park',
+    'Homewood',
+    'Hometown',
+    'Home Depot',
+    'Oceanhome',
+  ]) {
+    const [row] = parseItinerary('8/2 ' + place, 2026)
+    assert.notEqual(row.mode, 'home', place)
+    assert.equal(row.missingMode, true, place)
+  }
 })

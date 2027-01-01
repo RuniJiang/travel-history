@@ -111,6 +111,7 @@ const labels: Record<string, Row> = {
   'pike-place': ['Pike Place Market', 'Pike Place Market', 'Seattle', 'fish clock Washington USA'],
   rainier: ['Mount Rainier', 'Mount Rainier National Park', 'United States', 'Mt Rainier Washington'],
   ferry: ['Car ferry', 'Bainbridge Island Ferry Terminal', 'Transport', 'Puget Sound Seattle USA'],
+  home: ['Home', 'Residence', 'Travel', 'house move hometown 搬家 住宅 房子 小屋 住在'],
   xiaoruo: ['Colorful Xiaoruo Village', 'Xiaoruo Village', 'Wenling, Zhejiang', 'China'],
   shenxianju: ['Ruyi Bridge', 'Shenxianju', 'Xianju, Zhejiang', 'China'],
   changyu: ['Changyu Caves', 'Changyu Caves', 'Wenling, Zhejiang', 'China Changyu Dongtian 长屿洞天'],

@@ -1,4 +1,4 @@
-import type { Mode } from '../model'
+import { isStationary, type Mode } from '../model'
 import { tr } from '../i18n'
 
 export type ParsedLine = {
@@ -215,6 +215,31 @@ const connector = /[-=]*>|[→➡➜➞⟶⇢]\uFE0F?|到达?|前往|抵达|去�
 const compactDash = /(?<=[\p{Script=Han}A-Z])[-~](?=[\p{Script=Han}A-Z])|[–—]/u
 const symbol = /[✈🛫🛬🛩🚄🚅🚆🚂🚇🚈🚞🚗🚙🚕🚘🚢⛴⛵🛳🚤🚍🚌🚎🚲🚴🚵🚶👣🥾🧗🛸]\uFE0F?/u
 
+// A home is a single place, never a transport token. In particular, don't
+// match 家 inside a name or strip "Home" from "Home Park" or "Home Depot".
+const homeField = /^(?:家|居住地|home|residence|🏠|🏡)\uFE0F?$/iu
+const homePrefix =
+  /^(?:(?:我(?:们)?)?(?:家在|(?:居)?住在|搬(?:家)?到|搬至)|(?:家|居住地)(?=[\s,:|;])|(?:my\s+)?(?:home|residence)\s+(?:in|at)\b|(?:i\s+|we\s+)?moved\s+to\b|(?:home|residence)\s*:|[🏠🏡]\uFE0F?)/iu
+const homeSuffix = /(?:[\s,:|;]+(?:家|居住地|home|residence)|[🏠🏡]\uFE0F?)$/iu
+
+const routeParts = (body: string) => (body.includes(',') ? body.split(/\s*,\s*/) : body.split(/\s+/))
+
+function homeLocation(text: string) {
+  if (homeField.test(text)) return ''
+  const prefix = homePrefix.exec(text)
+  const suffix = homeSuffix.exec(text)
+  if (!prefix && !suffix) return
+  const place = tidy(prefix ? text.slice(prefix[0].length) : text.slice(0, suffix!.index))
+  if (connector.test(place) || compactDash.test(place) || symbol.test(place)) return
+  // Preserve "Cloudwick Train Home" and "Visit Maple Home", but don't
+  // interpret the end of a street address as an instruction to drive.
+  const parts = routeParts(text)
+  if (parts.length === 3 && modes.some((spec) => spec.whole.test(parts[1]))) return
+  const street = /\d+\s+[^,]*\b(?:drive|road|walk)$/iu.test(place)
+  if (!street && modes.some((spec) => (prefix ? spec.suffix.test(place) : spec.prefix.test(place)))) return
+  return place
+}
+
 function route(text: string, errors: string[]) {
   let mode: Mode | undefined
   const strip = (part: string, edge: 'prefix' | 'suffix') => {
@@ -239,6 +264,8 @@ function route(text: string, errors: string[]) {
     .replace(/\(([^()]*)\)\s*$/u, (match, token) =>
       modes.some((s) => s.whole.test(token.trim())) ? ' ' + token : match
     )
+  const home = homeLocation(clean)
+  if (home !== undefined) return { from: home, to: home, mode: 'home' as const }
   // "Fly from … to Ocean Drive" starts with a mode and ends with a street.
   const leading = modes.some(({ prefix, mode }) => {
     const match = prefix.exec(clean)
@@ -249,7 +276,7 @@ function route(text: string, errors: string[]) {
   body = body.replace(/^(?:我们?)?(?:从(?!化)|由(?!布院)|from\b)\s*/iu, '')
   if (mode === 'stay') body = body.replace(/^(?:at|in)\s+/iu, '')
   let split = connector.exec(body) ?? compactDash.exec(body)
-  if (!split && mode === 'stay') return { from: body, to: body, mode }
+  if (!split && isStationary(mode)) return { from: body, to: body, mode }
   if (!split && !mode) {
     const icon = symbol.exec(body)
     if (icon) {
@@ -269,7 +296,7 @@ function route(text: string, errors: string[]) {
     from = tidy(from.replace(/出发$/, ''))
     if (connector.test(to)) errors.push(tr('每行请只填写一段行程', 'Use one trip per line'))
   } else {
-    const parts = body.includes(',') ? body.split(/\s*,\s*/) : body.split(/\s+/)
+    const parts = routeParts(body)
     const middle = parts.length === 3 && !mode && modes.find((m) => m.whole.test(parts[1]))
     if (middle) {
       mode = middle.mode
@@ -296,8 +323,12 @@ function parseLine(source: string, year: number): ParsedLine | undefined {
   )
   const errors: string[] = []
   const row = fields(text)
-  if (/^(?:开始日期|出发日期|日期|(?:start|departure)(?:[ _]date)?|date)$/i.test(row[0]) && row.length >= 4)
+  if (/^(?:开始日期|出发日期|日期|(?:start|departure)(?:[ _]date)?|date)$/i.test(row[0]) && row.length >= 3)
     return
+  // Home rows may also omit the second location column entirely.
+  if (row.length === 3 && homeField.test(row[2])) row.splice(2, 0, '')
+  else if (row.length === 4 && homeField.test(row[3]) && row[1] && !dates(row[1], year, []).rest)
+    row.splice(3, 0, '')
   const tabular =
     (row.length === 4 || row.length === 5) &&
     (row[0] === '' || !dates(row[0], year, []).rest) &&
@@ -309,20 +340,27 @@ function parseLine(source: string, year: number): ParsedLine | undefined {
     ? {
         from: row.at(-3)!.replace(/^(?:从|由|from\b)\s*/iu, ''),
         to: row.at(-2)!.replace(/^(?:到达?|至|to\b)\s*/iu, ''),
-        mode: modes.find((m) => m.whole.test(row.at(-1)!))?.mode,
+        mode: homeField.test(row.at(-1)!)
+          ? ('home' as const)
+          : modes.find((m) => m.whole.test(row.at(-1)!))?.mode,
       }
     : route(rest, errors)
   const { mode } = trip
-  const from = trip.from || (mode === 'stay' ? trip.to : '')
-  const to = trip.to || (mode === 'stay' ? trip.from : '')
+  const single = isStationary(mode)
+  const from = trip.from || (single ? trip.to : '')
+  const to = trip.to || (single ? trip.from : '')
+  if (mode === 'home' && from !== to)
+    errors.push(tr('居住地只需一个地点，请核对这一行', 'Use one location for a home entry'))
   if (!from || !to)
     errors.push(
-      mode === 'stay'
-        ? tr('请填写打卡地点', 'Enter a check-in location')
-        : tr(
-            '请填写出发地和目的地，用“到”或“→”连接',
-            'Separate your starting point and destination with “to” or “→”'
-          )
+      mode === 'home'
+        ? tr('请填写居住地', 'Enter a home location')
+        : mode === 'stay'
+          ? tr('请填写打卡地点', 'Enter a check-in location')
+          : tr(
+              '请填写出发地和目的地，用“到”或“→”连接',
+              'Separate your starting point and destination with “to” or “→”'
+            )
     )
   if (!mode)
     errors.push(

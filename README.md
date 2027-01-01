@@ -8,14 +8,21 @@ Make a travel video on a hand-drawn globe. Add dates and destinations, pick how 
 
 ## Make a movie
 
-1. Select **Add a trip**. Enter the dates, choose places from the suggestions, pick a travel mode and select **Save trip**. A **Check-in** records a single stop. For hikes or bike rides, you can import a GPX track.
+1. Select **Add a trip**. Choose **Route** for a journey, **Check-in** for a visit or **Home** for where you live. Enter dates and select places from the suggestions. For routes, pick a travel mode. Hikes and bike rides can include a GPX track. Choose **Save trip**.
 2. Click a trip name to edit it. Select **Add photos**, choose up to 12 images, then **Save changes**. With **Style → Show photos on arrival** enabled, each picture adds 1.8 seconds at normal speed.
 3. Scrub the timeline to check the route. Place stickers, add captions and choose a soundtrack from your device. Distances are estimates from the route points or your GPX track. These maps are for storytelling.
 4. Choose **Export video** and download the result. The editor supports landscape, portrait, square and 4∶5 video at 720p or 1080p. MP4 is preferred when supported. Available codecs and recording speed depend on the browser.
 
+### Start at home
+
+Add **Home** as your first entry. A city or neighborhood is enough. Choose **Save & add next** to start a route there. When you move, add another Home. You can give each one its own photos, caption, dates and sticker. Home and Check-in add no distance. To show the move itself, add a Route between the two places.
+
+Under **Style**, **Keep past routes** leaves completed paths on the globe as you travel. Under **Opening panorama**, **Pop up visited places** shows the places included in your video, once each in order of first appearance. Crowded or far-apart stops appear in groups. Both switches start on. Use **Play from start** to preview the result.
+
 For several trips, choose **Paste trips** and try these lines. Check the matches before saving.
 
 ```text
+Sep 1 Home in San Francisco
 Sep 3–7 from San Francisco to Tokyo by plane
 Sep 8 Tokyo to Kyoto by bullet train
 Sep 9 Kyoto to Nara by bike
@@ -69,7 +76,7 @@ To serve both languages at dedicated URLs, run `node scripts/site.mjs` after `np
 
 The video editor was built by [Runi Jiang](https://github.com/RuniJiang). If you enjoyed making a travel video, you can give this project a star on GitHub.
 
-Travel History adapts the globe and artwork from **[Travel Map by lan1177](https://github.com/lan1177/travel-map/tree/a3f0398365029a3c3af2d494031db9664f0ad865)**. The original 82 place stickers and the UFO illustration are included under the upstream MIT terms. This editor adds a bilingual timeline, photo and video tools, GPX playback and [46 editable drawings](artwork/svg).
+Travel History adapts the globe and artwork from **[Travel Map by lan1177](https://github.com/lan1177/travel-map/tree/a3f0398365029a3c3af2d494031db9664f0ad865)**. The original 82 place stickers and the UFO illustration are included under the upstream MIT terms. This editor adds a bilingual timeline, photo and video tools, GPX playback and [47 editable drawings](artwork/svg).
 
 The editor is released under the [MIT License](LICENSE). Keep the original copyright and permission notices. Maps, fonts, libraries and other third-party material follow their own terms in [credits and licenses](THIRD_PARTY_NOTICES.md). Your own travel photos, media and comments remain yours.
 

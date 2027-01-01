@@ -1420,7 +1420,8 @@ p {
   font: 700 21px/1.45 var(--pen);
   -webkit-text-stroke: 0.5px;
 }
-.side-scroll h2:not(:first-child) {
+.side-scroll h2:not(:first-child),
+.palettes + .setting-title {
   border-top: 1px dashed var(--line);
   padding-top: 18px;
   margin-top: 22px;
@@ -1431,6 +1432,9 @@ p {
   gap: 15px;
   justify-content: space-between;
   margin-bottom: 15px;
+}
+.palettes + .setting-title {
+  margin-bottom: 7px;
 }
 .choices {
   display: grid;
@@ -1516,6 +1520,39 @@ p {
 }
 .toggles {
   display: grid;
+}
+.play-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 34px;
+  white-space: nowrap;
+}
+.play-start svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.intro-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.intro-option::before {
+  content: '';
+  width: 10px;
+  height: 13px;
+  margin: -9px 0 0 6px;
+  border: solid var(--line);
+  border-width: 0 0 2px 2px;
+  border-radius: 0 0 0 6px;
+}
+.intro-option .toggle {
+  flex: 1;
+  color: #4c6266;
 }
 .toggle {
   font-size: 14px;

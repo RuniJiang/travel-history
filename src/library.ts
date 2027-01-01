@@ -6,6 +6,7 @@ import {
   displayTitle,
   distance,
   formats,
+  isStationary,
   palettes,
   transports,
   uid,
@@ -76,8 +77,13 @@ export async function listProjects(): Promise<ProjectInfo[]> {
   for (const draft of drafts.values()) byId.set(draft.id, info(draft))
   return [...byId.values()].sort((a, b) => b.updated - a.updated)
 }
+// Projects saved before map trails and the sticker intro have neither switch.
+function withMapDefaults(p: Project): Project {
+  return { ...p, keepRoutes: p.keepRoutes ?? true, introStickers: p.introStickers ?? true }
+}
 export async function getProject(id: string): Promise<Project | undefined> {
-  return drafts.get(id) ?? transaction((p) => p.get(id))
+  const saved = drafts.get(id) ?? (await transaction<Project | undefined>((p) => p.get(id)))
+  return saved && withMapDefaults(saved)
 }
 export async function saveProject(p: Project) {
   drafts.set(p.id, p)
@@ -105,7 +111,7 @@ export async function initialProject(): Promise<Project> {
       const saved = await getProject(source)
       if (saved) return { ...saved, id: data.id, showDistance: data.showDistance }
     }
-    return data
+    return withMapDefaults(data)
   }
   if (items[0]) return (await getProject(items[0].id))!
   return demo()
@@ -204,12 +210,13 @@ function parseLeg(l: Leg): Leg {
     l.id === 'outro'
   )
     return bad()
+  const to = point(l.to)
   const leg: Leg = {
     id: str(l.id),
     start: l.start,
     end: l.end,
-    from: point(l.from),
-    to: point(l.to),
+    from: isStationary(l.mode) ? to : point(l.from),
+    to,
     mode: l.mode,
     seconds: clamp(l.seconds, 1, 30),
     photos: l.photos.map(asset),
@@ -223,7 +230,7 @@ function parseLeg(l: Leg): Leg {
   if (l.transportName) leg.transportName = str(l.transportName, 40)
   if ((l.variant === 'jet' && l.mode === 'plane') || (l.variant === 'starlight' && l.mode === 'train'))
     leg.variant = l.variant
-  if (l.track) {
+  if (l.track && !isStationary(l.mode)) {
     const { points, km, breaks } = l.track
     if (
       !Array.isArray(points) ||
@@ -275,6 +282,8 @@ export async function readBackup(file: File): Promise<Project> {
     result.vehicleSize = Number.isFinite(p.vehicleSize) ? clamp(p.vehicleSize, 0, 2) : 1
     for (const k of [
       'intro',
+      'introStickers',
+      'keepRoutes',
       'outro',
       'showWishes',
       'showDates',

@@ -35,6 +35,7 @@ import {
   legHeading,
   yearLegs,
   insertLegs,
+  isStationary,
   removeLeg,
   timeline,
   uid,
@@ -243,7 +244,7 @@ export default function App({ initial }: { initial: Project }) {
     const updated = timeline(next)
     const scene = updated.clips.find((c) => c.id === active?.id)
     commit(next, grouped ? key + selected : '')
-    if (['intro', 'outro', 'showPhotos', 'speed'].includes(key))
+    if (['intro', 'introStickers', 'outro', 'showPhotos', 'speed'].includes(key))
       player.seek(scene ? scene.start + rel * scene.length : 0, updated.duration)
   }
   function travel(backward: boolean) {
@@ -396,7 +397,7 @@ export default function App({ initial }: { initial: Project }) {
               end: leg.end,
               from: leg.to,
               to: type === 'return' ? leg.from : undefined,
-              mode: leg.mode,
+              mode: isStationary(leg.mode) ? undefined : leg.mode,
               variant: leg.variant,
             }
       open({ kind: 'leg', mode: type === 'after' ? 'next' : type, initial, index: i + 1, replaceSample: false })
@@ -449,7 +450,13 @@ export default function App({ initial }: { initial: Project }) {
       show({
         kind: 'leg',
         mode: 'next',
-        initial: { from: last.to, start: last.end, end: last.end, mode: last.mode, variant: last.variant },
+        initial: {
+          from: last.to,
+          start: last.end,
+          end: last.end,
+          mode: isStationary(last.mode) ? undefined : last.mode,
+          variant: last.variant,
+        },
         index,
         replaceSample: false,
       })
@@ -494,9 +501,10 @@ export default function App({ initial }: { initial: Project }) {
   const props = { p, patch, notify }
   const selectedLeg =
     dialog?.kind === 'place'
-      ? active?.leg && samePoint(active.leg.to, dialog.hit.place)
-        ? active.leg
-        : t.legs.find((l) => samePoint(l.to, dialog.hit.place))
+      ? (dialog.hit.arrival ??
+        (active?.leg && samePoint(active.leg.to, dialog.hit.place)
+          ? active.leg
+          : t.legs.find((l) => samePoint(l.to, dialog.hit.place))))
       : undefined
   return (
     <FeedbackContext.Provider value={openFeedback}>
@@ -679,7 +687,7 @@ export default function App({ initial }: { initial: Project }) {
             ) : tab === 1 ? (
               <StickerPanel {...props} selected={selected} select={select} add={addArt} clip={active} />
             ) : tab === 2 ? (
-              <StylePanel {...props} />
+              <StylePanel {...props} replay={t.duration && ready ? () => void player.play(0) : undefined} />
             ) : (
               <AudioPanel {...props} />
             )}
